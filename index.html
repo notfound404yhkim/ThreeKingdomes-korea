@@ -1,0 +1,282 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>삼국시대 — 한반도 삼국 전략</title>
+<meta name="claude:search" content="한반도 삼국시대를 배경으로 한 한국어 전략 게임. 시나리오와 나라, 인물을 고르고 내정·외교·혼인·전투로 나라를 키운다. 지도에서 고을을 다스리고 전장에서 부대를 직접 지휘한다. 진행 상황은 브라우저에 저장된다.">
+<link rel="stylesheet" href="style.css?v=20261228224255-work-icons">
+</head>
+<body>
+<!-- ===== 타이틀 · 왕 선택 ===== -->
+<section id="title" class="screen">
+  <div class="title-bg" id="title-bg"></div>
+  <div class="title-box">
+    <button id="btn-sound-t" class="title-snd" title="소리">🔊</button>
+    <h1>삼국시대</h1>
+    <p class="sub">고구려 · 백제 · 신라 — 나라를 다스리고 전장을 지휘하라</p>
+    <!-- 1단계: 시나리오 고르기 (세력도에서 나라도 고를 수 있다) -->
+    <div id="title-step1">
+      <div class="title-main">
+        <div class="title-left"><div class="row-label">① 시나리오</div><div id="scenarios" class="scenarios"></div></div>
+        <div class="scen-preview" id="scen-preview">
+          <div class="sp-head" id="sp-head"></div>
+          <p class="sp-desc" id="sp-desc"></p>
+          <div class="sp-mapbox"><canvas id="scen-map" width="720" height="480" title="나라를 누르면 그 나라를 고릅니다"></canvas><div class="sp-rel" id="sp-rel"></div></div>
+          <div class="sp-legend" id="sp-legend"></div>
+        </div>
+      </div>
+      <div class="title-btns"><button id="btn-next" class="primary big">다음 ▶</button><button id="btn-wander1" title="나라 없이 작은 무리로 시작합니다">🏕 방랑군으로 시작</button><button id="btn-load-title">불러오기</button><button id="btn-sim" title="전장·장수·병력·병기를 골라 한 판 싸워 봅니다 (게임에 남지 않음)">⚔ 모의 전투</button><div id="step1-pick" class="pick-card"></div></div>
+    </div>
+    <!-- 2단계: 나라·역할·이름·난이도 -->
+    <div id="title-step2" hidden>
+      <div class="step2-head" id="step2-head"></div>
+      <div class="row-label">② 나라</div>
+      <div id="nations" class="nations"></div>
+      <div class="title-btns"><button id="btn-back">◀ 시나리오 다시 고르기 <small class="muted">ESC</small></button><button id="btn-next2" class="primary big">다음 ▶ 인물 고르기</button><span class="small muted">나라 카드를 두 번 눌러도 다음으로 넘어갑니다</span></div>
+    </div>
+    <div id="title-step3" hidden>
+      <div class="step2-head" id="step3-head"></div>
+      <div class="row-label" id="lbl-roster">③ 플레이할 인물을 선택하세요.</div>
+      <div id="roster" class="roster big"></div>
+      <div id="wander-start" class="wander-start" hidden></div>
+      <div class="row-label" id="lbl-roles">④ 새 인물 설정</div>
+      <div class="roles" id="roles"></div>
+      <div class="title-opts">
+        <label><span id="name-label">왕 이름</span> <input id="king-name" maxlength="10"></label>
+        <label id="sex-wrap" hidden>성별 <select id="my-sex"><option value="">무작위</option><option value="m">남자</option><option value="f">여자</option></select></label>
+        <label>난이도 <select id="difficulty"><option value="easy">쉬움</option><option value="normal" selected>보통</option><option value="hard">어려움</option></select></label>
+        <select id="role" hidden><option value="king">왕</option><option value="wander">방랑군</option><option value="general">장수</option><option value="strategist">책사</option></select>
+      </div>
+      <div class="title-btns"><button id="btn-back3">◀ 국가 선택으로 돌아가기 <small class="muted">ESC</small></button><button id="btn-start" class="primary big">왕으로 시작</button></div>
+      <p class="note">왕 이름은 변경할 수 있으며, 본래 이름은 역사 기록에 보존됩니다. 일부 장수와 책사는 가상 인물입니다.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 전략 지도 ===== -->
+<section id="strategy" class="screen" hidden>
+  <header class="topbar">
+    <div class="tb-nation" id="tb-nation"></div>
+    <div class="tb-res" id="tb-res"></div>
+    <div class="tb-btns">
+      <select id="map-mode" title="지도 보기"><option value="faction">나라별 색</option><option value="ally">동맹별</option><option value="relation">외교 관계</option><option value="terrain">지형·생활권</option><option value="economy">경제·자원</option><option value="military">군사·방어</option></select>
+      <button id="btn-people" title="우리 인재 명단과 능력·충성·있는 곳을 봅니다"><img class="cic tb" src="assets/19_왕의집무실/03_인재.webp" alt=""><span class="tb-lbl"> 인재</span></button><button id="btn-court" title="궁궐(관청) 집무실로 갑니다 — 인재·관등·대우·외교는 여기서"><img class="cic tb" src="assets/19_왕의집무실/13_고을_현황.webp" alt=""><span class="tb-lbl"> 궁궐</span></button><button class="btn-fin" title="재무 — 농지·시장 수익과 병사 운용비, 한 달에 벌고 남는 것을 봅니다"><img class="cic tb" src="assets/19_왕의집무실/01_금전.webp" alt=""><span class="tb-lbl"> 재무</span></button><button class="btn-jobs" title="맡은 임무(명령·보물·의뢰)와 들려오는 소문, 남은 기한과 가야 할 곳을 봅니다"><img class="cic tb" src="assets/20_UI아이콘/02_주막/02_주막_의뢰.webp" alt=""><span class="tb-lbl"> 임무</span></button><button id="btn-log" title="지난 일들의 보고"><img class="cic tb" src="assets/19_왕의집무실/12_보고.webp" alt=""><span class="tb-lbl"> 보고</span></button><button id="btn-save">저장</button><button id="btn-watch" title="다른 전투 관전">👁</button><button id="btn-fs" class="fs-btn" title="글씨 크기">가</button><button id="btn-sound" title="소리">🔊</button>
+      <button class="btn-home" title="메인 화면으로 돌아갑니다 — 저장할지 물어봅니다 (F4)">🏠<span class="tb-lbl"> 메인</span></button>
+      <button id="btn-end" class="primary" title="이번 달을 마치고 다음 달로 갑니다">다음 달로 ▶</button>
+    </div>
+  </header>
+  <div class="strat-body">
+    <div class="map-wrap"><canvas id="map"></canvas><div id="map-tip" class="tip" hidden></div>
+      <div class="map-hint">클릭 = 고을 고르기 · 더블클릭·F1 = 고을 안으로 들어가기 · 휠/＋－ = 확대·축소 · 0 = 전체 · / = 고을 찾기 · 끌기/방향키/WASD = 이동</div>
+      <div class="map-find"><input id="mf-in" type="text" maxlength="12" autocomplete="off" spellcheck="false" placeholder="고을 찾기 (이름·초성)" title="고을 이름, 초성, 나라 이름으로 찾습니다 ( / 키)"><div id="mf-list" class="mf-list" hidden></div></div>
+      <div id="pick-banner" class="pick-banner" hidden></div>
+      <div id="map-legend" class="map-legend"></div>
+      <div class="zoom-btns"><button onclick="mapZoom(1.3)" title="확대 (+)">＋</button><button onclick="mapZoom(1/1.3)" title="축소 (−)">－</button><button onclick="mapZoom(0)" title="한반도 전체 보기 (0)">⤢</button></div><button id="btn-me" class="btn-me" title="내 인물이 있는 곳으로">◎ 내 위치</button></div>
+    <aside class="side" id="side"></aside>
+  </div>
+  <div class="logbar" id="logbar"></div>
+</section>
+
+<!-- ===== 내정 (고을) ===== -->
+<section id="region" class="screen" hidden>
+  <header class="topbar">
+    <div class="tb-nation" id="rg-me"></div>
+    <button id="btn-region-back" title="전략 지도로 돌아갑니다 (F1)">◀ 전략 지도</button>
+    <div class="rg-title" id="rg-title"></div>
+    <div class="tb-res" id="rg-res"></div>
+    <button class="btn-fin rg-fin" title="재무 — 농지·시장 수익과 병사 운용비, 한 달에 벌고 남는 것을 봅니다"><img class="cic tb" src="assets/19_왕의집무실/01_금전.webp" alt=""><span class="tb-lbl"> 재무</span></button><button class="btn-jobs rg-jobs" title="맡은 임무(명령·보물·의뢰)와 들려오는 소문, 남은 기한과 가야 할 곳을 봅니다"><img class="cic tb" src="assets/20_UI아이콘/02_주막/02_주막_의뢰.webp" alt=""><span class="tb-lbl"> 임무</span></button><button class="btn-home rg-home" title="메인 화면으로 돌아갑니다 — 저장할지 물어봅니다 (F4)">🏠<span class="tb-lbl"> 메인</span></button>
+    <button id="btn-region-end" class="primary rg-end" title="이번 달을 마치고 다음 달로 갑니다">다음 달로 ▶</button>
+  </header>
+  <div class="rg-body">
+    <div class="rg-view">
+      <canvas id="city"></canvas>
+      <div id="scene" class="scene" hidden><img id="scene-img" alt=""><div class="scene-cap" id="scene-cap"></div></div>
+      <div id="city-tip" class="tip" hidden></div>
+      <div id="rg-news" class="rg-news" hidden><div id="rg-log" class="rg-log"></div><button id="rg-log-b" class="small" title="소식을 더 펼쳐 봅니다">▲</button><button id="rg-log-x" class="small" title="소식 띠를 접어 둡니다">✕</button></div>
+      <button id="rg-log-o" class="small rg-log-o" title="나라의 소식을 봅니다" hidden>📜 소식</button>
+      <div class="rg-view-btns"><button id="btn-town">마을 전경</button><span class="muted small">건물을 누르면 그 시설로 들어갑니다 · 사람·가축도 눌러 보세요 · 휠 확대</span></div>
+    </div>
+    <aside class="rg-side">
+      <details class="fold places-fold" data-fold="rg-places" open><summary>🏛 시설 — 눌러서 들어가기</summary><div class="places" id="places"></div></details>
+      <div id="place-panel" class="place-panel"></div>
+      <div id="rg-stats"></div>
+    </aside>
+  </div>
+</section>
+
+<!-- ===== 전투 ===== -->
+<section id="battle" class="screen" hidden>
+  <div class="bt-wrap"><canvas id="bt"></canvas></div>
+  <div class="bt-top">
+    <div class="bt-army" id="bt-a0"></div>
+    <div class="bt-mid" id="bt-mid"></div>
+    <div class="bt-army right" id="bt-a1"></div>
+  </div>
+  <!-- 왼쪽 세로 칸: 장수 카드·특기, 조종 중인 장수와 고른 분대 (아래 단추판이 전장을 덜 가리게) -->
+  <div id="bt-dock"><div class="bt-skills" id="bt-skills"></div><div class="bt-sel" id="bt-sel"></div></div>
+  <div class="bt-bottom">
+    <div class="bt-right"><div class="bt-cmds" id="bt-cmds"></div></div>
+  </div>
+  <canvas id="bt-mini" width="240" height="160"></canvas>
+  <div id="bt-deploy" class="bt-deploy"></div><div id="bt-tip" class="bt-tip" hidden></div><div id="bt-help" class="bt-help" hidden></div><button id="bt-help-btn" class="bt-help-btn" title="조작법 (Shift+/ · ?)">❓ 조작법</button>
+</section>
+
+<div id="modal" class="modal" hidden><div class="modal-box" id="modal-box"></div></div>
+<div id="toast" class="toast" hidden></div>
+<div id="busy" class="busy" hidden><div>한 달이 지나는 중…</div></div>
+
+<script src="js/store.js?v=20261228224255"></script>
+<script src="js/data_map.js?v=20261228224255"></script>
+<script src="js/newtowns.js?v=20261228224255"></script>
+<script src="js/data.js?v=20261228224255"></script>
+<script src="js/lateage.js?v=20261228224255"></script>
+<script src="js/lateage2.js?v=20261228224255"></script>
+<script src="js/lateage3.js?v=20261228224255"></script>
+<script src="js/lateage4.js?v=20261228224255"></script>
+<script src="js/firearm.js?v=20261228224255"></script>
+<script src="js/history.js?v=20261228224255"></script>
+<script src="js/assets.js?v=20261228224255"></script>
+<script src="js/strategy.js?v=20261228224255"></script>
+<script src="js/wander.js?v=20261228224255"></script>
+<script src="js/fame.js?v=20261228224255"></script>
+<script src="js/skills.js?v=20261228224255"></script>
+<script src="js/battle.js?v=20261228224255-work-icons"></script>
+<script src="js/giveway.js?v=20261228224255"></script>
+<script src="js/mapview.js?v=20261228224255"></script>
+<script src="js/city.js?v=20261228224255"></script>
+<script src="js/audio.js?v=20261228224255"></script>
+<script src="js/ui.js?v=20261228224255-home-wine"></script>
+<script src="js/keepform.js?v=20261228224255"></script>
+<script src="js/sim.js?v=20261228224255"></script>
+<script src="js/custom.js?v=20261228224255"></script>
+<script src="js/vassal.js?v=20261228224255"></script>
+<script src="js/marriage.js?v=20261228224255"></script>
+<script src="js/court.js?v=20261228224255-home-wine"></script>
+<script src="js/dragcheck.js?v=20261228224255"></script>
+<script src="js/persona.js?v=20261228224255-home-wine"></script>
+<script src="js/raid.js?v=20261228224255"></script>
+<script src="js/orders.js?v=20261228224255"></script>
+<script src="js/siege.js?v=20261228224255"></script>
+<script src="js/neglect.js?v=20261228224255"></script>
+<script src="js/trip.js?v=20261228224255"></script>
+<script src="js/post.js?v=20261228224255"></script>
+<script src="js/spouse.js?v=20261228224255-home-wine"></script>
+<script src="js/cmdr.js?v=20261228224255"></script>
+<script src="js/purse.js?v=20261228224255"></script>
+<script src="js/haul.js?v=20261228224255"></script>
+<script src="js/guard.js?v=20261228224255"></script>
+<script src="js/events.js?v=20261228224255"></script>
+<script src="js/faces.js?v=20261228224255"></script>
+<script src="js/asset1.js"></script>
+<script src="js/uiicons.js?v=20261228224255-work-icons"></script>
+<script src="js/naming.js?v=20261228224255"></script>
+<script src="js/modalnav.js?v=20261228224255"></script>
+<script src="js/assign.js?v=20261228224255"></script>
+<script src="js/mapfind.js?v=20261228224255"></script>
+<script src="js/debut.js?v=20261228224255"></script>
+<script src="js/answer.js?v=20261228224255"></script>
+<script src="js/rank.js?v=20261228224255"></script>
+<script src="js/kids.js?v=20261228224255"></script>
+<script src="js/here.js?v=20261228224255"></script>
+<script src="js/links.js?v=20261228224255"></script>
+<script src="js/people.js?v=20261228224255"></script>
+<script src="js/report.js?v=20261228224255"></script>
+<script src="js/townsay.js?v=20261228224255"></script>
+<script src="js/bigevent.js?v=20261228224255"></script>
+<script src="js/sky.js?v=20261228224255"></script>
+<script src="js/goods.js?v=20261228224255"></script>
+<script src="js/petcmd.js?v=20261228224255"></script>
+<script src="js/warcry.js?v=20261228224255"></script>
+<script src="js/bgm.js?v=20261228224255"></script>
+<script src="js/scar.js?v=20261228224255"></script>
+<script src="js/home.js?v=20261228224255"></script>
+<script src="js/mpsync.js?v=20261228224255"></script>
+<script src="js/mpnet.js?v=20261228224255"></script>
+<script src="js/mpbattle.js?v=20261228224255"></script>
+<script src="js/mpduel.js?v=20261228224255"></script>
+<script src="js/mpui.js?v=20261228224255"></script>
+<script src="js/mpdeal.js?v=20261228224255"></script>
+<script src="js/counsel.js?v=20261228224255"></script>
+<script src="js/tip.js?v=20261228224255"></script>
+<script src="js/era.js?v=20261228224255"></script>
+<script src="js/foreign.js?v=20261228224255"></script>
+<script src="js/asset2.js"></script>
+<script src="js/port.js?v=20261228224255"></script>
+<script src="js/spread.js?v=20261228224255"></script>
+<script src="js/gamble.js?v=20261228224255"></script>
+<script src="js/joseon.js?v=20261228224255"></script>
+<script src="js/eraplus.js?v=20261228224255"></script>
+<script src="js/eraplus2.js?v=20261228224255"></script>
+<script src="js/adopt.js?v=20261228224255-home-wine"></script>
+<script src="js/treasure.js?v=20261228224255"></script>
+<script src="js/beast.js?v=20261228224255"></script>
+<script src="js/sworn.js?v=20261228224255-home-wine"></script>
+<script src="js/coach.js?v=20261228224255"></script>
+<script src="js/opium.js?v=20261228224255"></script>
+<script src="js/milgye.js?v=20261228224255-home-wine"></script>
+<script src="js/dog.js?v=20261228224255-home-wine"></script>
+<script src="js/wilds.js?v=20261228224255"></script>
+<script src="js/sangdan.js?v=20261228224255-home-wine"></script>
+<script src="js/medic.js?v=20261228224255-home-wine"></script>
+<script src="js/sosik.js?v=20261228224255"></script>
+<script src="js/encounter.js?v=20261228224255"></script>
+<script src="js/bloodline.js?v=20261228224255"></script>
+<script src="js/dignity.js?v=20261228224255"></script>
+<script src="js/throne.js?v=20261228224255-home-wine"></script>
+<script src="js/bodyguard.js?v=20261228224255-home-wine"></script>
+<script src="js/coop.js?v=20261228224255"></script>
+<script src="js/relics.js?v=20261228224255"></script>
+<script src="js/spa.js?v=20261228224255"></script>
+<script src="js/play.js?v=20261228224255"></script>
+<script src="js/skirm.js?v=20261228224255"></script>
+<script src="js/jobs.js?v=20261228224255"></script>
+<script src="js/aid.js?v=20261228224255"></script>
+<script src="js/omen.js?v=20261228224255"></script>
+<script src="js/finance.js?v=20261228224255"></script>
+<script src="js/polish.js?v=20261228224255-home-wine"></script>
+<script src="js/photo.js?v=20261228224255"></script>
+<script src="js/talk.js?v=20261228224255"></script>
+<script src="js/secret.js?v=20261228224255"></script>
+<script src="js/feast.js?v=20261228224255-home-wine"></script>
+<script src="js/craft.js?v=20261228224255"></script>
+<script src="js/reign.js?v=20261228224255-home-wine"></script>
+<script src="js/sabyeong.js?v=20261228224255-home-wine"></script>
+<script src="js/special.js?v=20261228224255"></script>
+<script src="js/den.js?v=20261228224255"></script>
+<script src="js/path.js?v=20261228224255-home-wine"></script>
+<script src="js/naval.js?v=20261228224255"></script>
+<script src="js/fish.js?v=20261228224255"></script>
+<script src="js/lab.js?v=20261228224255"></script>
+<script src="js/mpopen.js?v=20261228224255"></script>
+<script src="js/annals.js?v=20261228224255"></script>
+<script src="js/clan.js?v=20261228224255"></script>
+<script src="js/works.js?v=20261228224255-work-icons"></script>
+<script src="js/academy.js?v=20261228224255-work-icons"></script>
+<script src="js/match.js?v=20261228224255"></script>
+<script src="js/whynot.js?v=20261228224255"></script>
+<script src="js/heard.js?v=20261228224255"></script>
+<script src="js/rglog.js?v=20261228224255"></script>
+<script src="js/eraplus3.js?v=20261228224255"></script>
+<script src="js/hidden.js?v=20261228224255-home-wine"></script>
+<script src="js/service.js?v=20261228224255"></script>
+<script src="js/tribute.js?v=20261228224255"></script>
+<script src="js/surname.js?v=20261228224255"></script>
+<script src="js/kingface.js?v=20261228224255"></script>
+<script src="js/ronin.js?v=20261228224255"></script>
+<script src="js/notegift.js?v=20261228224255"></script>
+<script src="js/swapgift.js?v=20261228224255"></script>
+<script src="js/matetalk.js?v=20261228224255"></script>
+<script src="js/folk.js?v=20261228224255"></script>
+<script src="js/phone.js?v=20261228224255"></script>
+<script src="js/mptalk.js?v=20261228224255"></script>
+<script src="js/mpplay.js?v=20261228224255"></script>
+<script src="js/mporder.js?v=20261228224255"></script>
+<script src="js/mpsul.js?v=20261228224255"></script>
+<script src="js/mprecruit.js?v=20261228224255"></script>
+<script src="js/envoy.js?v=20261228224255"></script>
+<script src="js/rumor.js?v=20261228224255"></script>
+<script src="js/hall.js?v=20261228224255"></script>
+<script src="js/touch.js?v=20261228224255"></script>
+</body>
+</html>

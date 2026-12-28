@@ -1,0 +1,32 @@
+/* ============================================================================
+   온정(온천): 더운물이 솟는다고 알려진 고을에 한 곳씩. 몸을 담그면 체력·병·상처가 낫는다
+   - 누구나 (남의 나라 고을이라도 들어가 있으면) 한 달에 한 번. o.spaT = 마지막으로 다녀온 달
+   - 왕은 신하들을 데리고 행차할 수 있다 (고을마다 여섯 달에 한 번, r.spaT)
+   - 온정이 있는 고을에 머무는 다른 인물들도 조금 빨리 낫는다
+   ============================================================================ */
+const SPAS={24:['탕정 온정','탕정 땅에서 솟는 더운물. 백제 때부터 이름이 알려졌다.'],35:['동래 온정','다리를 저는 학이 물에 발을 담갔다가 나아 날아갔다는 이야기가 있다.'],32:['백암 온정','사냥꾼에게 쫓긴 사슴이 상처를 씻던 샘이라 한다.'],23:['충주 온정','들판 한가운데서 김이 오르는 샘.'],20:['금강산 온정','금강산 어귀 골짜기에서 솟는 맑은 더운물.'],16:['배천 온정','황해 들녘의 이름난 더운 샘.'],14:['용강 온정','짠맛이 도는 더운물. 살갗 병에 좋다 한다.'],8:['백두산 온정','눈 덮인 산허리에서 김이 솟는다.'],9:['경성 온정','북쪽 바닷가 골짜기의 뜨거운 샘. 변방 군사들이 언 몸을 녹인다.'],45:['요동 탕천','요동 벌판의 더운 샘. 오가는 군사들이 말을 매고 쉰다.'],50:['오룡 탕천','산성 아래 골짜기에서 솟는 더운 샘.'],65:['계성 탕천','계성 북쪽 산기슭의 이름난 탕천.'],72:['쓰쿠시의 더운 샘','바다 건너 규슈의 더운 샘.'],74:['이요의 더운 샘','왜의 귀인들이 찾아와 몸을 담근다는 오래된 샘.']};
+const SPA_KING_GAP=6;
+const spaCost=k=>k==='stay'?40:10,spaAP=k=>k==='stay'?3:1;
+function spaCure(o,k){const s=k==='stay'?3:1,b=[];const hp=o.health==null?80:o.health,h=Math.min(100,hp+(k==='stay'?30:12));if(h>hp)b.push(`체력 +${Math.round(h-hp)}`);o.health=h;
+  if(o.injured>0){o.injured=Math.max(0,o.injured-s);if(!o.injured)o.injSev=0;b.push(o.injured?`상처가 아물어 감 (${o.injured}달 남음)`:'상처가 다 나음');}
+  if(o.sick>0){o.sick=Math.max(0,o.sick-s);if(k==='stay'||Math.random()<.35||!o.sick)o.sickSev=false;b.push(o.sick?`병세가 누그러짐 (${o.sick}달 남음)`:'병이 나음');}
+  const a=opiOf(o).add;if(a>0){opiSet(o,{add:Math.max(0,a-(k==='stay'?12:4))});b.push('아편 기운이 조금 빠짐');}return b;}
+const spaHere=(r,me)=>!!(me&&me.status==='active'&&me.location===r.id&&!me.travel&&!me.marching);
+const spaMates=r=>officersOf(G.player).filter(o=>o.id!==G.me&&o.location===r.id&&o.status==='active'&&!o.travel&&!o.marching&&!isMeAny(o.id));
+function spaGo(rid,k){const r=R(rid),me=meOf(),c=spaCost(k);if(!SPAS[rid]||!spaHere(r,me))return;if(me.spaT===G.turn)return toast('이달에는 이미 온정에 다녀왔습니다');if(huntPurse(r,G.player)<c)return toast(`금전 ${c}이 필요합니다`);if((me.ap||0)<spaAP(k))return toast(`행동력이 ${spaAP(k)} 필요합니다`);
+  const w=k==='mate'?OFF(UI.spaW):null;if(k==='mate'&&(!w||!spaMates(r).includes(w)))return toast('함께 갈 사람을 고르세요');me.ap-=spaAP(k);huntPay(r,G.player,-c);me.spaT=G.turn;const b=spaCure(me,k);let m=`♨ ${SPAS[rid][0]}에 ${k==='stay'?'며칠 묵으며 몸을 다스렸다':w?`${cJo(w.name,'과','와')} 함께 몸을 담갔다`:'몸을 담갔다'}${b.length?' — '+b.join(' · '):'. 몸이 가뿐하다'}.`;
+  if(w){const x=spaCure(w,k);addBond(me,w,6);m+=` ${w.name}: ${x.length?x.join(' · ')+' · ':''}친밀 +6.`;}logMsg(m,'event');toast(m,4500);actSfx('clinic');refreshAll();}
+function spaKing(rid){const r=R(rid),me=meOf();if(!SPAS[rid]||!spaHere(r,me)||!isKing()||r.owner!==G.player)return;if((r.spaT==null?-99:r.spaT)+SPA_KING_GAP>G.turn)return toast('이 온정에는 얼마 전에 행차했습니다');if((r.gold||0)<150)return toast('이 고을 창고에 금전 150이 필요합니다');if((me.ap||0)<2)return toast('행동력이 2 필요합니다');
+  me.ap-=2;r.gold-=150;r.spaT=G.turn;me.spaT=G.turn;const L=spaMates(r);spaCure(me,'stay');for(const o of L){spaCure(o,'soak');o.loyalty=Math.min(100,o.loyalty+2);addBond(me,o,3);}r.loyalty=Math.min(100,r.loyalty+3);const m=`♨ 왕이 ${SPAS[rid][0]}에 행차했다. ${L.length?`신하 ${L.length}명이 함께 몸을 다스려 충성 +2 · 친밀 +3, `:''}고을 노인들에게 음식을 내려 민심 +3.`;logMsg(m,'big');toast(m,5000);sfx('fanfare');refreshAll();}
+function spaHTML(r){const S=SPAS[r.id],me=meOf();if(!S||!me)return '';const here=spaHere(r,me),done=me.spaT===G.turn,st=[me.injured>0?`${me.injSev>=2?'중상':'부상'} ${me.injured}달`:'',me.sick>0?`${me.sickSev?'중병':'병'} ${me.sick}달`:'',opiOf(me).add>=5?'아편 중독':''].filter(Boolean),L=spaMates(r),dis=!here||done?'disabled':'',kg=isKing()&&r.owner===G.player,wait=(r.spaT==null?-99:r.spaT)+SPA_KING_GAP-G.turn;if(!L.some(o=>o.id===UI.spaW))UI.spaW=L.length?L[0].id:null;
+  return `<div class="cmd spa"><h4>♨ ${S[0]}</h4><p class="small">${S[1]}</p><p class="small">몸 상태 · 체력 <b>${Math.round(me.health==null?80:me.health)}</b>${st.length?` · <span style="color:#ff9a8a">${st.join(' · ')}</span>`:' · 아픈 곳 없음'}</p>${!here?'<p class="small lack-note">온정을 이용하려면 이 고을에 머물러야 합니다.</p>':done?'<p class="small lack-note">이달에는 이미 다녀왔습니다.</p>':''}
+    <div class="opi-row"><span><b>몸을 담근다</b><br><small class="muted">체력 +12 · 병과 상처의 회복 기간이 한 달씩 줄어듦</small></span><button class="small primary" ${dis} onclick="spaGo(${r.id},'soak')">행동력 1 · 금전 10</button></div>
+    <div class="opi-row"><span><b>며칠 묵으며 요양한다</b><br><small class="muted">체력 +30 · 병과 상처의 회복 기간이 석 달씩 줄어듦 · 중병 완화</small></span><button class="small primary" ${dis} onclick="spaGo(${r.id},'stay')">행동력 3 · 금전 40</button></div>
+    ${L.length?`<div class="opi-row"><span><b>함께 몸을 담근다</b> <select onchange="UI.spaW=+this.value">${L.map(o=>`<option value="${o.id}"${o.id===UI.spaW?' selected':''}>${esc(o.name)}${o.injured>0?' (다침)':o.sick>0?' (병)':''}</option>`).join('')}</select><br><small class="muted">두 사람 모두 회복이 빨라지고 친밀 +6</small></span><button class="small" ${dis} onclick="spaGo(${r.id},'mate')">행동력 1 · 금전 10</button></div>`:''}
+    ${kg?`<div class="opi-row"><span><b>👑 온정 행차</b><br><small class="muted">신하 ${L.length}명과 함께 몸을 다스림 · 신하 충성 +2 · 고을 민심 +3</small></span><button class="small" ${here&&wait<=0?'':'disabled'} onclick="spaKing(${r.id})">${wait>0?`${wait}달 뒤`:'행동력 2 · 금전 150'}</button></div>`:''}</div>`;}
+// 의원에서: 가까운 온정 알려 주기
+function spaNearHTML(r){const me=meOf();if(!me||!me.location||SPAS[r.id])return '';const L=Object.keys(SPAS).map(id=>({id:+id,h:hopsBetween(me.location,+id)})).filter(x=>R(x.id)&&x.h<90).sort((a,b)=>a.h-b.h).slice(0,3);if(!L.length)return '';return `<div class="cmd"><h4>♨ 가까운 온정</h4><p class="small muted">더운물에 몸을 담그면 병과 상처가 빨리 낫습니다.</p>${L.map(x=>`<div class="opi-row"><span><b>${SPAS[x.id][0]}</b> <small class="muted">${esc(R(x.id).displayName)} · ${esc(R(x.id).owner)} · ${x.h}걸음 거리</small></span><button class="small" onclick="closeModal();goThere(${x.id})">🚶 온정으로 가기</button></div>`).join('')}</div>`;}
+// 온정 고을에 머무는 다른 인물도 조금 빨리 낫는다
+{const _ev=events;events=function(){const r=_ev.apply(this,arguments);try{for(const o of turnOfficers())if(o.status==='active'&&SPAS[o.location]&&!isMeAny(o.id)&&(o.injured>0||o.sick>0)&&Math.random()<.4)spaCure(o,'soak');}catch(e){console.error(e);}return r;};}
+PLACES.push({id:'spa',name:'온정',scene:'mountain',cmds:[],cond:r=>!!SPAS[r.id]});
+PLACE_DESC.spa='더운 샘에서 몸을 다스리는 곳';PLACE_GROUPS.find(g=>g.ids.includes('clinic')).ids.push('spa');VISIT_PLACES.spa=PLACE_DESC.spa;

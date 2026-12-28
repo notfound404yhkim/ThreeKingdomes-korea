@@ -1,0 +1,32 @@
+﻿/* ============================================================================
+   소문 내기: 남의 고을 주막에서 헛소문을 퍼뜨린다 (방랑군으로 머물 때 · 숨어들었을 때 · 사신으로 갔을 때)
+   - 흉흉한 소문: 그 고을의 치안이 떨어진다
+   - 장수를 헐뜯는 소문: 그 고을에 있는 장수 한 사람의 충성이 떨어진다
+   선동·이간보다 덜 먹히지만 들킬 위험이 적다. 같은 고을에서 되풀이하면 의심을 산다
+   ============================================================================ */
+const RM_OR=['곧 큰 난리가 난다더라','곳간이 텅 비어 겨울을 못 넘긴다더라','관아의 군사들이 밤마다 달아난다더라','이웃 고을에 돌림병이 돈다더라','세금을 곱절로 올린다더라'],RM_LO=['왕이 그 사람을 의심해 뒤를 캔다더라','공을 세우고도 상을 못 받았다더라','왕이 그 자리를 딴 사람에게 주려 한다더라','그 집 땅을 거두어들인다더라'];
+const rmHow=rid=>{const me=meOf(),r=R(rid);if(!me||!r||r.owner===G.player||me.status!=='active')return '';if(typeof envAt==='function'&&envAt(rid))return 'env';const f=infilOf();if(f&&f.r===rid)return 'inf';return isWander()&&me.location===rid&&!me.travel&&!me.marching?'wan':'';};
+const rmLog=()=>{const me=meOf();return me.rmT=(me.rmT||[]).filter(x=>G.turn-x.t<6);};
+const rmUsed=(rid,k)=>rmLog().some(x=>x.r===rid&&x.k===k&&x.t===G.turn);
+const rmMen=r=>G.officers.filter(o=>o.status==='active'&&o.nation===r.owner&&o.location===r.id&&!o.king&&!o.travel&&!o.marching&&!isMeAny(o.id)&&r.owner!=='중립').sort((a,b)=>(b.id===r.governor)-(a.id===r.governor)||a.loyalty-b.loyalty);
+const rmEff=()=>{const me=meOf();return {o:Math.round(2+ST(me,'cha')/25+ST(me,'int')/40+(hasSkill(me,'rumor')?2:0)),l:Math.round(2+ST(me,'cha')/40+ST(me,'int')/30+(hasSkill(me,'rumor')?2:0))};};
+const rmRisk=(r,how)=>{const me=meOf(),f=infilOf();return clampN(.05+r.order/700-(ST(me,'int')-60)/500+rmLog().filter(x=>x.r===r.id).length*.06+(how==='inf'&&f?f.alert*.05:0)-(hasSkill(me,'spy')?.05:0),.03,.5);};
+function rmSow(rid,k,oid){const how=rmHow(rid),r=R(rid),me=meOf(),N=G.nations[G.player],o=k==='loy'?OFF(oid):null,no=m=>({ok:false,msg:m});if(!how)return no('그 고을 주막에 있어야 합니다');if(N.ap<=0)return no('이번 달 행동력이 없습니다');if(me.injured>0)return no('다쳐서 움직일 수 없습니다');if(rmUsed(rid,k))return no('이달에는 이미 그런 소문을 냈습니다');if(k==='loy'&&!rmMen(r).includes(o))return no('헐뜯을 수 없는 사람입니다');
+  const p=rmRisk(r,how),E=rmEff();N.ap--;gainExp(me,1,'cha');rmLog().push({r:rid,k,t:G.turn});let msg;const own=r.owner,nm=me.name;
+  if(k==='order'){const d=Math.min(r.order,Math.max(1,E.o+rint(-1,1)));r.order=Math.max(0,r.order-d);msg=`🍶 ${r.displayName} 주막에 「${pick(RM_OR)}」 하는 소문을 냈다. 치안 −${Math.round(d)} (지금 ${Math.round(r.order)}).`;logTo(own,`🍶 ${r.displayName}에 흉흉한 소문이 돌아 인심이 어수선하다. 치안 −${Math.round(d)}.`,'event');}
+  else{const d=Math.max(1,E.l+rint(-1,2)-(personaOf(o)==='loyal'?2:0));o.loyalty=Math.max(0,o.loyalty-d);msg=`🍶 ${r.displayName} 주막에 ${cJo(o.name,'을','를')} 두고 「${pick(RM_LO)}」 하는 소문을 냈다. ${o.name}의 충성 −${d} (지금 ${Math.round(o.loyalty)}).`;logTo(own,`🍶 ${r.displayName}에 ${cJo(o.name,'을','를')} 두고 뒷말이 돈다. ${o.name}의 충성이 떨어졌다.`,'event');}
+  if(how==='inf')infilOf().alert+=.5;let caught=false;
+  if(Math.random()<p){caught=true;if(own!=='중립'&&G.nations[own])G.nations[own].relations[G.player]=clampN((G.nations[own].relations[G.player]||0)-(how==='env'?12:6),-100,100);addFame(me,-2,'헛소문을 퍼뜨리다 들킴');logTo(own,`🍶 ${r.displayName}에 헛소문을 퍼뜨린 이가 ${G.player}의 ${cJo(nm,'이었다','였다')}!`,'war');msg+=' 그러나 소문의 주인이 들통났다! (명성 −2) ';
+    if(how==='inf')msg+=infCaught(r,.6);else if(how==='env'){const e=me.env;if(Math.random()<.3){envPayBack(e.from,e.gift);envJail(me,own,e.from);msg+='노한 왕이 사신을 옥에 가두었다.';}else{if(!e.done){envPayBack(e.from,e.gift);e.gift=0;e.done=-1;}envBack(me);msg+='사신의 체면을 잃고 쫓겨나 귀국길에 올랐다.';}}else msg+='고을 사람들의 눈초리가 싸늘하다.';}
+  return {ok:true,msg,caught};}
+function rmDo(rid,k,oid){const r=rmSow(rid,k,oid);toast(r.msg,4500);if(r.ok)logMsg(r.msg,r.caught?'war':'event');actSfx(!r.ok||r.caught?'fail':'plot');closeModal();if(UI.visit&&UI.screen==='region'&&!rmHow(rid)){UI.visit=false;enterStrategy();}refreshAll();}
+function rmBody(r){const how=rmHow(r.id),N=G.nations[G.player],E=rmEff(),p=rmRisk(r,how),M=rmMen(r),ap=N.ap<=0,uo=rmUsed(r.id,'order'),ul=rmUsed(r.id,'loy');return `<p class="small">들킬 위험 <b style="color:${p>.25?'#ff9a8a':p>.13?'#ffd36b':'#9fd68a'}">${Math.round(p*100)}%</b> <span class="muted">— 들키면 ${how==='inf'?'다치거나 붙잡힐 수 있습니다':how==='env'?'쫓겨나거나 옥에 갇힐 수 있습니다':'명성과 그 나라와의 사이가 나빠집니다'}. 같은 고을에서 되풀이할수록 커집니다.</span></p>
+  <div class="env-ways"><button ${ap||uo?'disabled':''} onclick="rmDo(${r.id},'order')"><span class="env-i">📣</span><span><b>흉흉한 소문을 낸다</b><small class="muted">${uo?'이달에는 이미 냈습니다':`마을 치안 약 −${E.o} (지금 ${Math.round(r.order)})`}</small></span></button></div>
+  <h4 style="margin:8px 0 4px">🗣 장수를 헐뜯는 소문 <span class="small muted">충성 약 −${E.l}</span></h4>${ul?'<p class="small muted">이달에는 이미 냈습니다.</p>':M.length?`<div class="env-l">${M.map(o=>`<button class="env-r" ${ap?'disabled':''} onclick="rmDo(${r.id},'loy',${o.id})">${portraitHTML(o,34)}<span><b>${esc(o.name)}</b>${o.id===r.governor?' <span class="tag">태수</span>':''}<small class="muted">${esc(o.role)} · 충성 ${Math.round(o.loyalty)}</small></span></button>`).join('')}</div>`:'<p class="small muted">헐뜯을 만한 장수가 이 고을에 없습니다.</p>'}${ap?'<p class="small lack-note">이번 달 행동력이 없습니다.</p>':''}`;}
+const rmCardHTML=r=>rmHow(r.id)?`<div class="cmd"><h4>🤫 소문 내기<span class="small">행동력 1</span></h4>${rmBody(r)}</div>`:'';
+function rmDialog(rid){const r=R(rid);if(!rmHow(rid))return toast('그 고을 주막에 있어야 합니다');modal(`<div class="det"><h2>🤫 ${esc(r.displayName)} 주막 — 소문 내기</h2><p class="small muted">술꾼들 사이에 슬쩍 말을 흘립니다. 행동력 1.</p>${rmBody(r)}<div class="modal-btns"><button class="primary" onclick="closeModal()">닫기</button></div></div>`);}
+{const q=CMD_GROUPS.inn.find(x=>x.n==='의뢰·정보');if(q)q.m.splice(1,0,[/소문 내기/,'소문 내기']);}
+// 방랑군: 머무는 고을의 주막
+{const _rv=renderVisitPlace;renderVisitPlace=function(){const v=_rv.apply(this,arguments),pp=$('place-panel'),r=R(UI.region);if(UI.place==='inn'&&pp&&r&&isWander()&&rmHow(r.id)){const N=G.nations[G.player];pp.insertAdjacentHTML('beforeend',`<div class="cmd"><h4>🤫 소문 내기<span class="small">행동력 1</span></h4><p>이 고을의 치안을 흔들거나, 장수 한 사람의 충성을 떨어뜨립니다.</p><button class="primary" ${N.ap<=0?'disabled':''} onclick="rmDialog(${r.id})">어떤 소문을 낼까…</button></div>`);cmdAccordion(pp,'inn');}return v;};}
+// 숨어든 고을
+{const _ih=infilHTML;infilHTML=function(id){const h=_ih.apply(this,arguments),f=infilOf();if(!h||!f||f.r!==id)return h;return h.replace('<div class="infil-acts">',`<div class="infil-acts"><button class="small" title="치안이나 장수의 충성을 조금 떨어뜨립니다. 선동·이간보다 약하지만 들킬 위험이 적습니다" onclick="rmDialog(${id})">🍶 주막에서 소문 내기</button>`);};}
