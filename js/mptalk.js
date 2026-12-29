@@ -59,7 +59,7 @@ function sparAsk(i){const e=sparWhy(i);if(e)return toast(e);if(mpWaiting(i,'spar
 function sparAnswer(d,v){mpTo(d.from,{t:'dres',id:d.id,v:v?1:0});if(v)sparRun(d.from,false);}
 async function sparRun(i,host,tour){const me=meOf(),o=mpMeOff(i);if(!me||!o||B||SPAR){mpTo(i,{t:'spar',k:'no'});return toast('지금은 겨룰 수 없습니다');}
   if(typeof closeQuick==='function')closeQuick();closeModal();mpOff('mp-pop');const S=SPAR={i,host,at:performance.now(),ln:0,dn:0,ls:0,ds:0,sn:0,rq:0};let out=null;
-  try{out=await soloDuel(R(me.location)||capOf(G.player),me,{name:o.name,role:o.role==='왕'?'장군':o.role,stats:{...o.stats,war:ST(o,'war')},sprite:o.sprite});}catch(e){console.error(e);}
+  try{out=await soloDuel(R(me.location)||capOf(G.player),me,{name:o.name,role:o.role==='왕'?'장군':o.role,stats:{...o.stats,war:ST(o,'war')},sprite:o.sprite},!host);}catch(e){console.error(e);}
   SPAR=null;if(!MP.on)return;if(!S.over){if(!S.lost)mpTo(i,{t:'spar',k:'no'});mpPopDraw();return;}
   if(tour){mpPopDraw();return out;}/* 대회의 한 판: 뒤처리는 대회가 한다 */
   if(host&&out){const w=out.won?me:o,l=out.won?o:me;me.sparT={...(me.sparT||{}),[o.id]:G.turn};o.sparT={...(o.sparT||{}),[me.id]:G.turn};addBond(me,o,5);addFame(w,2,`${cJo(l.name,'과','와')} 겨루어 이김`);gainExp(w,2,'war');gainExp(l,1,'war');
@@ -67,9 +67,9 @@ async function sparRun(i,host,tour){const me=meOf(),o=mpMeOff(i);if(!me||!o||B||
   mpPopDraw();}
 function sparLost(t){const S=SPAR;if(!S||S.lost)return;S.lost=true;toast(t||'상대의 소식이 끊겨 겨루기를 그만두었습니다',4000);if(B&&B.spec.duelMode)closeBattle();}
 const sparOn=()=>!!(SPAR&&B&&B.spec&&B.spec.duelMode&&B.duel);
-// 상대 화면의 모습을 내 쪽에서 본 모습으로 뒤집는다
-function sparFlip(D,p){const X=x=>D.cx+((p.c&&+p.c[0]||0)-x),dy=D.cy-(p.c&&+p.c[1]||0),f=x=>x&&x.map((v,k)=>k===0?X(v):k===10?-v:v);return {...p,f:[f(p.f&&p.f[1]),f(p.f&&p.f[0])],k:(p.k||[]).map(s=>[X(+s[0]||0),(+s[1]||0)+dy,s[2]]),x:(p.x||[]).map(t=>[X(+t[0]||0),(+t[1]||0)+dy,...t.slice(2)]),w:p.w<0?p.w:1-p.w};}
-{const _ai=rtAI;rtAI=function(D,F){const S=SPAR;if(!sparOn()||!S.host||F!==D.fb||S.inp&&S.inp.a)return _ai.apply(this,arguments);const r=S.inp,I=F.inp;if(!r)return;I.dir=-clampN(+r.d||0,-1,1);I.block=!!r.b;I.heavy=!!r.h;if(r.l!==S.ls){S.ls=r.l;I.lightAt=D.ft;}if(r.o!==S.ds){S.ds=r.o;I.dodgeAt=D.ft;}};}
+// 받은 모습에서 두 사람의 차례만 바꾼다 (내 장수가 앞). 서 있는 자리는 뒤집지 않아 두 화면이 똑같다: 청한 사람이 왼쪽
+function sparFlip(D,p){const X=x=>D.cx+(x-(p.c&&+p.c[0]||0)),dy=D.cy-(p.c&&+p.c[1]||0),f=x=>x&&x.map((v,k)=>k===0?X(v):v);return {...p,f:[f(p.f&&p.f[1]),f(p.f&&p.f[0])],k:(p.k||[]).map(s=>[X(+s[0]||0),(+s[1]||0)+dy,s[2]]),x:(p.x||[]).map(t=>[X(+t[0]||0),(+t[1]||0)+dy,...t.slice(2)]),w:p.w<0?p.w:1-p.w};}
+{const _ai=rtAI;rtAI=function(D,F){const S=SPAR;if(!sparOn()||!S.host||F!==D.fb||S.inp&&S.inp.a)return _ai.apply(this,arguments);const r=S.inp,I=F.inp;if(!r)return;I.dir=clampN(+r.d||0,-1,1);I.block=!!r.b;I.heavy=!!r.h;if(r.l!==S.ls){S.ls=r.l;I.lightAt=D.ft;}if(r.o!==S.ds){S.ds=r.o;I.dodgeAt=D.ft;}};}
 {const _rt=rtDuelTick;rtDuelTick=function(dt){if(!sparOn())return _rt.apply(this,arguments);const S=SPAR,D=B.duel,now=performance.now();B.speed=1;if(now-S.at>(D.phase==='ready'?30000:9000)||mpSeat(S.i).gone)return sparLost();
   if(S.host){if(D.phase==='ready'){if(!S.rdy)return;D.nsp=[];D.txs=[];S.at=now;}
     MPB.tap=D.txs=D.txs||[];try{_rt.apply(this,arguments);}finally{MPB.tap=null;}S.sn-=dt;if(D.phase==='end'||S.sn<=0){S.sn=.066;mpTo(S.i,{t:'spar',k:'st',p:mduPack(D)});}if(D.phase==='end')S.over=true;return;}

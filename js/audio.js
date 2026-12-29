@@ -158,6 +158,13 @@ const SFX={
   // 쓰러짐: '윽' 하는 짧은 소리와 몸이 땅에 부딪히는 둔탁한 소리
   fall:(t,v)=>{const f=150+Math.random()*90;tone(t,f,.22,{type:'sawtooth',vol:.07*v,attack:.01,glide:f*.6,filter:{type:'bandpass',f:700+Math.random()*300,q:2.5}});
     noise(t+.16,.14,{vol:.32*v,f:220,type:'lowpass'});tone(t+.16,85,.16,{vol:.22*v,glide:48});noise(t+.18,.08,{vol:.08*v,f:1400,q:1});},
+  // 설전: 말의 결마다 다른 소리 — 이치는 부채 펴는 소리와 편경, 위세는 큰북과 나각, 감정은 가야금, 고르기는 대금
+  deb_reason:(t,v)=>{for(let i=0;i<5;i++)noise(t+i*.018,.02,{vol:.09*v,f:2600+i*300,q:2});INST.stone(t+.1,660,.9*v);INST.stone(t+.24,990,.8*v);},
+  deb_might:(t,v)=>{INST.drum(t,.95*v);INST.horn(t+.06,147,.55,1.1*v);INST.drum(t+.22,.55*v);},
+  deb_heart:(t,v)=>{[523,440,392,330].forEach((f,i)=>INST.pluck(t+i*.11,f,(.75-.1*i)*v));},
+  deb_calm:(t,v)=>{INST.flute(t,440,.5,.8*v);INST.flute(t+.35,523,.7,.8*v);},
+  deb_back:(t,v)=>{INST.janggu(t,1.1*v);INST.janggu(t+.13,1.3*v);},                                                                                                 // 되받아침: 장구 두 번
+  deb_crit:(t,v)=>{INST.bell(t+.05,123,1.1*v);INST.drum(t+.05,.7*v);},                                                                                              // 급소: 징
   // 맞음: 퍽 (방패·갑옷에 맞는 소리)
   hit:(t,v)=>{noise(t,.06,{vol:.28*v,f:900,q:1.2});tone(t,120,.08,{vol:.14*v,glide:70});},                                   // 칼 부딪힘
   /* 총·화포: 짧고 센 터짐 + 낮은 울림 */

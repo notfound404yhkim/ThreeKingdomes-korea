@@ -13,14 +13,14 @@ function pnNew({pid,sim,host,k,peers}){const now=()=>performance.now(),n={pid,si
   n.end=v=>{clearInterval(n.tm);if(PN.cur===n)PN.cur=null;if(v==null)for(const i of n.sim?n.peers.map(p=>p.i):[n.host])send(i,{op:'quit'});};
   n.press=()=>{const b=n.S.e.querySelector('[data-au]');if(b)b.click();};
   n.beat=()=>{const S=n.S,t=now();if(!S||S.out)return;
-    if(!n.sim){if(t-n.sn>240){n.sn=t;send(n.host,{op:'in',r:S.on?1:0,a:S.auto?1:0});}if(mpSeat(n.host).gone||t-(n.at||n.t0)>(n.at?9000:90000)){toast('상대의 소식이 끊겨 놀이를 그만둡니다',3500);S.done(null);}return;}
-    for(const p of n.peers){if(mpSeat(p.i).gone)p.out=true;p.on=!p.out&&p.rdy&&t-p.seen<3500;if(!p.out)send(p.i,{op:'hb'});}
+    if(!n.sim){if(t-n.sn>240){n.sn=t;send(n.host,{op:'in',r:S.on?1:0,a:S.auto?1:0,c:Math.round(t)});}if(mpSeat(n.host).gone||t-(n.at||n.t0)>(n.at?9000:90000)){toast('상대의 소식이 끊겨 놀이를 그만둡니다',3500);S.done(null);}return;}
+    for(const p of n.peers){if(mpSeat(p.i).gone)p.out=true;p.on=!p.out&&p.rdy&&t-p.seen<3500;if(!p.out)send(p.i,{op:'hb',...(p.c!=null?{c:p.c,h:Math.round(t-p.ct)}:{})});}
     if(!n.go){const all=n.peers.every(p=>p.out||p.rdy);if(all&&!n.ra)n.ra=t;if(all&&!S.on&&t-n.ra>30000)n.press();
       if(S.on&&!n.sa)n.sa=t;if(S.on&&(all||t-n.sa>(n.peers.some(p=>!p.out&&!p.seen)?90000:30000))){n.go=true;n.wait='';S.t=0;n.tk=t;if(typeof sfx==='function')sfx('drum');}}
     else if(t-n.tk>400){/* 창이 가려져 그리기가 멈췄다: 셈은 이어 간다 */for(let k=Math.min(20,Math.floor((t-n.tk)/50));k>0&&!S.out;k--)S.tick(.05);}};
   n.got=(m,from)=>{const S=n.S,t=now();if(!S||S.out)return;
-    if(n.sim){const p=n.peers.find(x=>x.i===from);if(!p)return;if(m.op==='quit'){p.out=true;return;}if(m.op!=='in')return;p.seen=t;p.auto=!!m.a;if(m.r)p.rdy=true;if(Number.isFinite(m.mx)&&Number.isFinite(m.my)){p.inp.mx=clampN(m.mx,0,PLW);p.inp.my=clampN(m.my,0,PLH);}if(Array.isArray(m.ks))p.inp.keys=new Set(m.ks.slice(0,8));if(Array.isArray(m.ev)&&p.inp.ev.length<12)p.inp.ev.push(...m.ev.slice(0,6));if(Array.isArray(m.ac)&&p.acts.length<20)p.acts.push(...m.ac.slice(0,8));return;}
-    if(from!==n.host)return;n.at=t;if(m.op==='quit'&&!(S.X&&S.X.end)){toast('상대가 놀이를 그만두었습니다',3500);S.done(null);return;}if(m.op==='st')n.st.push(m);};
+    if(n.sim){const p=n.peers.find(x=>x.i===from);if(!p)return;if(m.op==='quit'){p.out=true;return;}if(m.op!=='in')return;p.seen=t;if(Number.isFinite(m.c)){p.c=m.c;p.ct=t;}p.auto=!!m.a;if(m.r)p.rdy=true;if(Number.isFinite(m.mx)&&Number.isFinite(m.my)){p.inp.mx=clampN(m.mx,0,PLW);p.inp.my=clampN(m.my,0,PLH);}if(Array.isArray(m.ks))p.inp.keys=new Set(m.ks.slice(0,8));if(Array.isArray(m.ev)&&p.inp.ev.length<12)p.inp.ev.push(...m.ev.slice(0,6));if(Array.isArray(m.ac)&&p.acts.length<20)p.acts.push(...m.ac.slice(0,8));return;}
+    if(from!==n.host)return;n.at=t;if(m.op==='hb'&&Number.isFinite(m.c)&&Number.isFinite(m.h)){const g=clampN((t-m.c-m.h)/2000,0,.25);n.lag=n.lag==null?g:n.lag*.8+g*.2;}/* 소식이 오는 데 걸리는 시간 */if(m.op==='quit'&&!(S.X&&S.X.end)){toast('상대가 놀이를 그만두었습니다',3500);S.done(null);return;}if(m.op==='st')n.st.push(m);};
   return n;}
 {const _g=mpGot;mpGot=function(m,from){if(m&&m.t==='pl'){const n=PN.cur;if(n&&n.pid===m.pid)try{n.got(m,from);}catch(e){console.error(e);}return;}return _g.apply(this,arguments);};}
 // 아직 시작 전이면 참 (둘 다 「시작」을 누를 때까지 멈춰 있다)
@@ -32,14 +32,14 @@ function pnPolo(n,S,X,dt,{team,side}){if(pnWait(n,S))return true;const r2=v=>Mat
   if(n.sim){n.sn-=dt;n.ln=(n.ln||0)-dt;if(n.sn<=0||X.end&&!n.fin){n.sn=.06;if(X.end)n.fin=true;const L=n.ln<=0;if(L)n.ln=1;pnOut(n,{s:r2(S.t),R:X.R.map(r=>[Math.round(r.x*10)/10,Math.round(r.y*10)/10,r2(r.a),Math.round(r.v),r2(Math.max(0,r.sw)),r2(r.swA||0),r.g,Math.round(r.st),r.bo>0?1:0]),b:[X.ball.x,X.ball.y,X.ball.vx,X.ball.vy].map(v=>Math.round(v*10)/10),w:X.wait>0?1:0,T:X.T,z:X.end?1:0,...(L?{L:X.R.map(r=>({k:r.k,name:r.name,war:r.war,tm:r.tm,c:r.c}))}:{})});}return false;}
   // 보는 쪽: 누른 것을 보내고, 받은 모습을 부드럽게 잇는다
   if(X.end){X.end-=dt;if(X.end<=0){const o={};for(const r of X.R)if(!r.me)o[r.k]=r.g;S.done({me:X.R[0].g,goals:o,team:team?X.T.slice():null});}return true;}
-  n.iv=(n.iv||[]).concat(S.ev.filter(e=>['+M','+Space','+KeyK'].includes(e))).slice(0,6);const ks=[...S.keys].filter(k=>PN_KEYS.includes(k)),q={mx:Math.round(S.mx),my:Math.round(S.my),ks},j=JSON.stringify(q);n.ic=(n.ic||0)-dt;if(!S.auto&&(n.iv.length||n.ic<=0&&j!==n.ij)){n.ic=.05;n.ij=j;n.sn=performance.now();n.send(n.host,{op:'in',r:1,a:0,...q,ev:n.iv});n.iv=[];}
+  n.iv=(n.iv||[]).concat(S.ev.filter(e=>['+M','+Space','+KeyK'].includes(e))).slice(0,6);const ks=[...S.keys].filter(k=>PN_KEYS.includes(k)),q={mx:Math.round(S.mx),my:Math.round(S.my),ks},j=JSON.stringify(q);n.ic=(n.ic||0)-dt;if(!S.auto&&(n.iv.length||n.ic<=0&&j!==n.ij)){n.ic=.05;n.ij=j;n.sn=performance.now();n.send(n.host,{op:'in',r:1,a:0,c:Math.round(n.sn),...q,ev:n.iv});n.iv=[];}
   for(const m of n.st.splice(0)){if(Array.isArray(m.L)&&!n.ord){n.ord=m.L.map(d=>({k:String(d.k),name:String(d.name||'').slice(0,20),war:+d.war||50,tm:d.tm?1:0,c:/^#\w{6}$/.test(d.c)?d.c:'#ffd54a',me:d.k===n.k,x:0,y:0,a:0,v:0,sw:0,g:0,wk:0,st:100,bo:0,nw:true}));X.R=n.ord.slice().sort((a,b)=>(b.me?1:0)-(a.me?1:0));}if(!n.ord)continue;
     S.t=+m.s||0;(m.R||[]).forEach((d,i)=>{const r=n.ord[i];if(!r)return;r.nx=d[0];r.ny=d[1];r.a=d[2];r.v=d[3];if(d[4]>r.sw+.1)r.swA=d[5];r.sw=d[4];r.g=d[6];r.st=d[7];r.bo=d[8]?.2:0;if(r.nw||Math.hypot(r.nx-r.x,r.ny-r.y)>170){r.nw=false;r.x=r.nx;r.y=r.ny;}});
     const b=X.ball,far=Math.hypot(m.b[0]-b.x,m.b[1]-b.y)>200;b.nx=m.b[0];b.ny=m.b[1];b.vx=m.b[2];b.vy=m.b[3];if(far||X.wait){b.x=b.nx;b.y=b.ny;}X.wait=m.w?1:0;X.T=m.T||X.T;
     for(const e of m.E||[]){const r=n.ord.find(x=>x.k===e.k);plGoal(S,{team,side,t:e.g?1:0,me:!!(r&&r.me),nm:r?r.name:''});}for(const y of m.y||[])S.say(+y[0],+y[1],String(y[2]).slice(0,30),y[3],+y[4]||16);
     if(m.z&&!X.end){X.end=1.9;plPoloEnd(S,X,team,side);}}
-  if(!n.ord)return true;const k=1-Math.exp(-dt*18),b=X.ball;for(const r of X.R){r.nx+=Math.cos(r.a)*r.v*dt;r.ny+=Math.sin(r.a)*r.v*dt;r.x+=(r.nx-r.x)*k;r.y+=(r.ny-r.y)*k;r.wk+=r.v*dt*.06;if(r.sw>0)r.sw-=dt;}
-  if(!X.wait&&b.nx!=null){b.nx+=b.vx*dt;b.ny+=b.vy*dt;b.x+=(b.nx-b.x)*k;b.y+=(b.ny-b.y)*k;}return true;}
+  if(!n.ord)return true;/* 소식이 오는 동안 움직였을 만큼 앞당겨 그려 셈하는 쪽 화면과 맞춘다 (부드럽게 잇느라 뒤처지는 몫도 함께) */const k=1-Math.exp(-dt*18),ld=(n.lag||0)+.055,b=X.ball,bx=v=>clampN(v,24,PLW-24),by=v=>clampN(v,84,PLH-34);for(const r of X.R){r.nx+=Math.cos(r.a)*r.v*dt;r.ny+=Math.sin(r.a)*r.v*dt;r.x+=(bx(r.nx+Math.cos(r.a)*r.v*ld)-r.x)*k;r.y+=(by(r.ny+Math.sin(r.a)*r.v*ld)-r.y)*k;r.wk+=r.v*dt*.06;if(r.sw>0)r.sw-=dt;}
+  if(!X.wait&&b.nx!=null){b.nx+=b.vx*dt;b.ny+=b.vy*dt;b.x+=(bx(b.nx+b.vx*ld)-b.x)*k;b.y+=(by(b.ny+b.vy*ld)-b.y)*k;}return true;}
 
 /* ---------- 씨름: 서로 밀고, 기술을 걸고, 되받는다 ---------- */
 function pnWrestle(n,S,X,dt,{mw,fw,zone,pos}){if(pnWait(n,S))return;if(X.fx&&(X.fx.t-=dt)<=0)X.fx=null;X.sh*=Math.pow(.02,dt);

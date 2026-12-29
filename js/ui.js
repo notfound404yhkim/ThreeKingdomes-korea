@@ -488,7 +488,7 @@ function cancelMarchUI(id){const m=G.marches.find(x=>x.id===id);if(m){cancelMarc
 // 전략 지도에서 ESC: 내가 있는 고을 화면으로. 떠 있는 것을 닫는 ESC였으면(고을 고르기·작은 창) 그것만 닫는다
 addEventListener('keydown',e=>{if(e.code==='Escape')UI._escUsed=!!(UI.mapPick||$('quick-meet')||$('ppl-pop')||$('modal')&&!$('modal').hidden||$('cmd-pop')||$('busy')&&!$('busy').hidden);},true);
 function escHome(){const me=G&&!G.over&&meOf();if(!me)return;if(me.travel||me.marching||!me.location){toast(me.marching?'출정 중이라 들어갈 고을이 없습니다':'길을 가는 중이라 들어갈 고을이 없습니다');return;}UI.openRegion(me.location);}
-function refreshAll(){renderTop();renderSide();UI.dirtyLog=true;if(UI.screen==='region')renderRegion();apSpentCheck();stuckCheck();orderBar();}
+function refreshAll(){btWarm();renderTop();renderSide();UI.dirtyLog=true;if(UI.screen==='region')renderRegion();apSpentCheck();stuckCheck();orderBar();}
 // 부하인 나에게 내려온 명령: 화면 오른쪽 위에 늘 보인다
 function orderBar(){let b=$('order-bar');const od=G&&!G.over&&G.order&&(UI.screen==='strategy'||UI.screen==='region')?G.order:null;if(!od){if(b)b.remove();return;}
   if(!b){b=document.createElement('div');b.id='order-bar';document.body.appendChild(b);b.onclick=()=>orderDialog();}
@@ -1318,7 +1318,7 @@ function captiveDialog(ids,next){const list=ids.map(OFF).filter(o=>o&&o.status==
       <td><button class="primary" data-c="${o.id}" data-a="hire">등용</button> <button data-c="${o.id}" data-a="free">해방</button> <button data-c="${o.id}" data-a="ransom" ${o.ransomAsk===G.turn?'disabled':''}>💰 몸값 요구</button> <button class="danger" data-c="${o.id}" data-a="kill">처형</button> <button data-later="${o.id}">나중에 정하기</button><div class="small muted">📍 ${typeof capWhere==='function'?capWhere(o):''}에 가둠</div></td></tr>`).join('')}</tbody></table>
     ${list.length>1?'<div class="modal-btns"><button id="cap-later">모두 나중에 정하기</button></div>':''}`,box=>{
     box.querySelectorAll('button[data-later]').forEach(b=>b.onclick=()=>captiveDialog(ids.filter(x=>x!==+b.dataset.later),next));/* 이 포로만 미룬다 */
-    box.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>{const cid=+b.dataset.c,msg=captiveUI(cid,b.dataset.a,true);if(b.dataset.a==='ransom')ids=ids.filter(x=>x!==cid);/* 몸값을 부른 포로는 답을 기다리므로 이 창에서 뺀다 */toast(msg,3500);actSfx({hire:'bestow',free:'deal',kill:'drum'}[b.dataset.a]||'ok');captiveDialog(ids,next);});
+    box.querySelectorAll('button[data-c]').forEach(b=>b.onclick=()=>{const cid=+b.dataset.c,msg=captiveUI(cid,b.dataset.a,true);if(b.dataset.a==='ransom'||(OFF(cid)||{}).petT===G.turn)ids=ids.filter(x=>x!==cid);/* 몸값을 부른 포로는 답을 기다리므로 이 창에서 뺀다 */toast(msg,3500);actSfx({hire:'bestow',free:'deal',kill:'drum'}[b.dataset.a]||'ok');captiveDialog(ids,next);});
     const all=box.querySelector('#cap-later');if(all)all.onclick=()=>{UI._capOn=false;closeModal();next&&next();};});}
 function matchDialog(ev,next){const me=OFF(ev.me);if(!me||me.spouse){next&&next();return;}
   if(ev.opts.length>2)ev.opts=ev.opts.sort(()=>Math.random()-.5).slice(0,Math.random()<.5?1:2);const one=ev.opts.length===1;
@@ -1740,7 +1740,7 @@ const WATCH_CAT={join:{n:'⚔ 내가 참가한 전투',s:'내가 참가한 전�
 function watchCfg(){if(!UI.wCfg){let c=null;try{c=JSON.parse(localStorage.getItem('samguk-watch2'));}catch(e){}UI.wCfg={join:'ask',rel:'ask',etc:localStorage.getItem('samguk-watch')==='off'?'auto':'ask',...(c||{})};}return UI.wCfg;}
 function watchSet(cat,v){watchCfg()[cat]=v;try{localStorage.setItem('samguk-watch2',JSON.stringify(UI.wCfg));}catch(e){}watchLabel();}
 // 내가 없는 싸움이 나와 무슨 관련이 있나 (까닭을 돌려준다, 없으면 '')
-function watchKin(spec){const me=meOf();if(!me)return '';if(spec.byMe)return '내가 보낸 군대';const r=spec.region;if(r.owner===G.player&&r.governor===me.id)return '내가 맡은 고을';if(me.king&&r.owner===G.player&&G.nations[G.player].capital===r.id)return '우리 도읍';
+function watchKin(spec){const me=meOf();if(!me)return '';if(lateOf(spec).some(l=>l.offs.includes(me.id)))return '내가 원군으로 달려가는 고을';if(spec.byMe)return '내가 보낸 군대';const r=spec.region;if(r.owner===G.player&&r.governor===me.id)return '내가 맡은 고을';if(me.king&&r.owner===G.player&&G.nations[G.player].capital===r.id)return '우리 도읍';
   const L=[...spec.att.officers,...spec.def.officers].filter(o=>o.id!==me.id),k=L.find(o=>kinOf(me).includes(o));if(k)return `피붙이 ${k.name}`;const w=L.find(o=>isSworn(me,o));if(w)return `의형제 ${w.name}`;const f=L.find(o=>bondOf(me,o)>=50);return f?`가까운 ${f.name}`:'';}
 function watchLabel(){const b=$('btn-watch');if(!b)return;const c=watchCfg(),off=c.rel==='auto'&&c.etc==='auto';b.textContent=off?'🙈':'👁';b.title='전투가 벌어질 때 물을지 정합니다 — '+Object.keys(WATCH_CAT).map(k=>WATCH_CAT[k].s+': '+WATCH_CAT[k].o.find(x=>x[0]===c[k])[1]).join(' · ');}
 function watchDialog(){const c=watchCfg();modal(`<div class="modal-head"><h2>👁 전투가 벌어지면</h2><button onclick="closeModal()">닫기</button></div>${Object.entries(WATCH_CAT).map(([k,x])=>`<div class="cmd"><h4>${x.n}</h4><p class="small muted">${x.d}</p><div class="line" style="gap:4px;flex-wrap:wrap">${x.o.map(([v,l])=>`<button class="small${c[k]===v?' primary':''}" data-wc="${k}:${v}">${l}</button>`).join('')}</div></div>`).join('')}<p class="small muted">다른 나라끼리의 전쟁은 묻지 않고 보고에만 남습니다.</p>`,box=>box.querySelectorAll('[data-wc]').forEach(b=>b.onclick=()=>{watchSet(...b.dataset.wc.split(':'));watchDialog();}));}
@@ -1749,7 +1749,7 @@ async function battleRunner(spec){
   // 내가 있는 곳·내가 이끄는 군대의 전투만 직접 지휘한다. 나머지는 자동으로 치르고 보고에 남긴다
   const me=meOf();const involved=me&&me.status==='active'&&(spec.att.officers.some(o=>o.id===me.id)||spec.def.nation===G.player&&(spec.def.officers.some(o=>o.id===me.id)||!spec.meet&&spec.region.id===me.location&&!me.marching&&!me.travel));/* 함께 하기의 참여자는 이달에 고을을 옮긴 일을 아직 모르므로, 수비 장수 명단에 내가 있으면 낀 것으로 본다 */
   const mine=spec.att.nation===G.player||spec.def.nation===G.player;
-  const side=(s,cls)=>`<div class="side-box ${cls}" style="border-color:${NATIONS[s.nation].color}"><b style="font-size:17px;color:${NATIONS[s.nation].color}">${s.nation}</b> ${cls?'수비':'공격'}<br>병력 <b>${fmt(troopsSum(s.troops))}</b>명<br><span class="small">${s.officers.map(o=>esc(o.name)).join(', ')||'지휘관 없음'}</span><div class="small muted">${Object.keys(s.troops).filter(k=>s.troops[k]>0).map(k=>UT[k].name+' '+fmt(s.troops[k])).join(' · ')}</div>${gearSum(s.gear)?`<div class="small" style="color:#e8d3a6">${gearText(s.gear)}</div>`:''}</div>`;
+  const side=(s,cls)=>`<div class="side-box ${cls}" style="border-color:${NATIONS[s.nation].color}"><b style="font-size:17px;color:${NATIONS[s.nation].color}">${s.nation}</b> ${cls?'수비':'공격'}<br>병력 <b>${fmt(troopsSum(s.troops))}</b>명<br><span class="small">${s.officers.map(o=>esc(o.name)).join(', ')||'지휘관 없음'}</span><div class="small muted">${Object.keys(s.troops).filter(k=>s.troops[k]>0).map(k=>UT[k].name+' '+fmt(s.troops[k])).join(' · ')}</div>${gearSum(s.gear)?`<div class="small" style="color:#e8d3a6">${gearText(s.gear)}</div>`:''}${lateNote(s)}</div>`;
   const cat=involved?'join':watchKin(spec)?'rel':'etc',mode=watchCfg()[cat];
   if(!involved){
     // 내가 없는 전투: 관전할지 묻는다 (설정에서 끌 수 있고, 이번 달만 건너뛸 수도 있다)
@@ -1858,7 +1858,7 @@ UI.battleHudTick=(force)=>{
   {const now=performance.now();if(force||!UI._rsT||now-UI._rsT>350){UI._rsT=now;UI.battleRoster();}}
   for(const s of [0,1]){const S=B.sides[s];const al=B.units.filter(u=>u.side===s&&!u.dead&&!u.fled&&!u.isGen&&!u.machine).length;
     const sq=B.squads.filter(q=>q.side===s&&!q.machine&&aliveUnits(q).length);const mor=sq.length?sq.reduce((a,q)=>a+q.morale,0)/sq.length:0;
-    const el=$('bt-a'+s);el.style.borderColor=S.color;
+    const el=$('bt-a'+(B.spec.flip?1-s:s));el.style.borderColor=S.color;
     if(B.spec.duelMode){const o=S.officers[0];el.innerHTML=`<b style="color:${S.color}">${o?esc(o.name):S.nation}</b>${s===0?(o&&o.id!==G.me&&!(typeof thSeat==='function'&&thSeat(o.id))?gdLord(o)===meOf()?' (호위무사)':' (내 편)':' (나)'):''}<small>${o?`무력 ${ST(o,'war')}`:''} · 구경꾼 ${fmt(al*B.fig)}명</small>`;continue;}
     el.innerHTML=`<b style="color:${S.color}">${S.nation}</b>${(B.spec[s===0?'att':'def'].allies||[]).map(a=>` <b style="color:${NATIONS[a.nation].color}" title="동맹군">🤝${a.nation}</b>`).join('')} ${s===0?'공격':'수비'}${s===B.player&&!(B.watch&&!B.mine)?' (우리)':''}<small>병사 ${fmt(al*B.fig)} / ${fmt(S.men)} · 장수 ${S.officers.filter(o=>o.status==='active').map(o=>{const u=B.units.find(x=>x.officer===o);return u&&u.dead?'<s>'+esc(o.name)+'</s>':esc(o.name);}).join(', ')||'없음'}</small>
       <div class="bar" style="margin-top:3px"><i style="width:${mor}%;background:${moraleColor(mor)}"></i></div><small>평균 사기 ${Math.round(mor)} (${moraleWord(mor)})${S.food!=null?(()=>{const tr={};for(const u of B.units)if(u.side===s&&!u.dead&&!u.fled&&!u.machine&&!u.isGen)tr[u.sq.type]=(tr[u.sq.type]||0)+B.fig;const mo=supplyMonths(S.food,tr);return ` · <span style="color:${S.starve?'#f2a99b':mo<1?'#ffd36b':'#9fd68a'}">🌾 ${S.starve?'군량 없음!':fmt(S.food)+' (약 '+mo.toFixed(1)+'달)'}</span>`;})():''}</small>`;}
@@ -1938,7 +1938,7 @@ UI.battleResult=(res)=>{
   const cas=res.offCas.map(c=>{const o=OFF(c.id);return o?`${esc(o.name)} — ${{dead:'전사',injured:'부상',captured:'포로'}[c.fate]}`:'';}).filter(Boolean);
   modal(`<h2>${neutral?wn+' 승리':won?'승리!':'패배'}</h2><p>${esc(B.spec.region.displayName)} ${B.spec.duelMode?'일기토':B.fort?'공성전':'전투'} · ${res.why==='keep'?(p===0?'내성을 점령했습니다.':'내성을 빼앗겼습니다.'):res.why==='timeout'?'시간이 다 되어 공격군이 물러났습니다.':neutral?(res.winner==='att'?'수비군이 무너졌습니다.':'공격군이 무너졌습니다.'):won?'적군이 무너졌습니다.':'우리 군이 무너졌습니다.'}</p>${wcQuotes(res)}
     <table class="grid-table"><thead><tr><th></th><th>처음</th><th>남음</th><th>쓰러짐</th><th>달아남</th><th>돌아오는 병사</th></tr></thead><tbody>
-    ${[0,1].map(s=>`<tr><td><b style="color:${S[s].color}">${S[s].nation}</b>${(B.spec[s?'def':'att'].allies||[]).map(a=>`<b style="color:${NATIONS[a.nation].color}">·${a.nation}</b>`).join('')} ${s===0?'공격':'수비'}</td><td class="num">${fmt(st[s].start*B.fig)}</td><td class="num">${fmt(st[s].alive*B.fig)}</td><td class="num">${fmt(st[s].dead*B.fig)}</td><td class="num">${fmt(st[s].fled*B.fig)}</td><td class="num">${fmt(troopsSum(s===0?res.att:res.def))}</td></tr>`).join('')}
+    ${[0,1].map(s=>`<tr><td><b style="color:${S[s].color}">${S[s].nation}</b>${(B.spec[s?'def':'att'].allies||[]).map(a=>`<b style="color:${NATIONS[a.nation].color}">·${a.nation}</b>`).join('')} ${s===0?'공격':'수비'}</td><td class="num">${fmt(st[s].start*B.fig)}</td><td class="num">${fmt(st[s].alive*B.fig)}</td><td class="num">${fmt(st[s].dead*B.fig)}</td><td class="num">${fmt(st[s].fled*B.fig)}</td><td class="num">${fmt(troopsSum(s===0?res.att:res.def)+(s?Object.values(res.late||{}).reduce((a,t)=>a+troopsSum(t),0):0))}</td></tr>`).join('')}
     </tbody></table>${res.nat&&Object.keys(res.nat).length>2?`<p class="small">나라별 (처음 → 남음): ${Object.entries(res.nat).map(([n,e])=>`<b style="color:${NATIONS[n]?NATIONS[n].color:'#ccc'}">${e.ally?'🤝':''}${n}</b> ${fmt(e.start*B.fig)} → ${fmt(e.alive*B.fig)}`).join(' · ')}</p>`:''}${cas.length?`<p class="small">장수: ${cas.join(' · ')}</p>`:''}${[0,1].map(s=>gearSum(res.gearLost&&res.gearLost[s])?`<p class="small">${S[s].nation}이(가) 잃은 병기·함선: ${gearText(res.gearLost[s])}</p>`:'').join('')}${res.wallLeft!=null&&!(p===0&&won)&&!neutral?`<p class="small muted">${p===1?'우리':'적'} 성벽이 ${Math.round(res.wallLeft*100)}% 남았습니다${res.fortHp?` (성문 ${res.fortHp[14]<=.02?'부서짐':Math.round(res.fortHp[14]*100)+'%'})`:''}. ${p===1?(won?'성벽 보수를 하지 않으면 다음 공성전도 이 상태로 시작합니다.':''):'적이 보수하기 전에 다시 치면 유리합니다.'}</p>`:''}
     <div class="modal-btns">${B.spec.sim?`<button data-simnx="home">◀ 처음 화면</button><button data-simnx="setup">⚙ 설정 바꾸기</button><button class="primary" data-simnx="again">🔁 같은 설정으로 다시</button>`:'<button class="primary" id="bt-close">'+(B.spec.backLabel||'전략 지도로')+'</button>'}</div>`,box=>{if($('bt-close'))$('bt-close').onclick=()=>{closeModal();closeBattle();};
       box.querySelectorAll('[data-simnx]').forEach(b=>b.onclick=()=>{SIM.next=b.dataset.simnx;closeModal();closeBattle();});});
@@ -2341,11 +2341,12 @@ UI.watchBar=()=>{if(!B||!B.watch)return;const f=B.follow,q=f&&(f.sq||f);
   const u=$('bt-cmds').querySelector('[data-c=unf]');if(u)u.onclick=()=>watchStop();};
 
 // ---------- 전장 일기토 판: 두 장수의 무력·체력, 지난 합, 수 단추 (1 강공 · 2 견제 · 3 막기 · Space 맡기기) ----------
+const duelMe=u=>B&&B.spec.duelMode&&u.officer.id===G.me?' <b style="color:#ffe27a">(나)</b>':'';
 UI.fieldDuelHud=()=>{let el=$('bt-duel');const D=B&&B.duel;$('battle').classList.toggle('dueling',!!D);
   if(!D){if(el)el.hidden=true;return;}
   if(!el){el=document.createElement('div');el.id='bt-duel';$('battle').appendChild(el);}el.hidden=false;
   const A=D.a,E=D.b,M=DUEL_MOVES,bar=(v,col)=>`<div class="fd-hp"><i style="width:${Math.max(0,v)}%;background:${col}"></i><b>${Math.max(0,Math.round(v))}</b></div>`;
-  const side=(u,hp,col)=>`<div class="fd-side">${portraitHTML(u.officer,44)}<div><b>${esc(u.officer.name)}</b><span class="small muted"> 무력 ${genWar(u)}</span>${bar(hp,col)}</div></div>`;
+  const side=(u,hp,col)=>`<div class="fd-side">${portraitHTML(u.officer,44)}<div><b>${esc(u.officer.name)}</b>${duelMe(u)}<span class="small muted"> 무력 ${genWar(u)}</span>${bar(hp,col)}</div></div>`;
   const last=D.log.slice(-3).reverse().map(r=>`<div>${M[r.mv].ic}${M[r.mv].n} 대 ${M[r.em].ic}${M[r.em].n} — ${r.kind==='win'?`<span style="color:#9fd68a">베었다 −${r.db}</span>`:r.kind==='lose'?`<span style="color:#ff9a8a">베였다 −${r.da}</span>`:`맞부딪침 (−${r.da} / −${r.db})`}</div>`).join('');
   const msg=D.phase==='approach'?'두 장수가 진 앞으로 말을 몰고 나온다… 병사들이 물러나 둘러선다':D.phase==='end'?(D.win===A?`🏆 ${esc(E.officer.name)}을(를) 꺾었다!`:`💥 ${esc(A.officer.name)}이(가) 졌다…`):D.phase==='clash'?'칼과 칼이 부딪친다!':'수를 고르세요 — 강공 ▶ 견제 ▶ 막기 ▶ 강공 (상대가 지난 수를 이기는 수를 노리기도 한다)';
   el.innerHTML=`<div class="fd-top">${side(A,D.hp[0],'#7fd16a')}<div class="fd-vs">VS<small>${D.round}합</small></div>${side(E,D.hp[1],'#e0634e')}</div>
@@ -2480,11 +2481,11 @@ function delegDialog(sel){if(sel)return delegPolicyModal(sel);return delegMap();
 /* ---------- 실시간 일기토 판: 체력·기력, 조작 안내, 마우스 단추 ---------- */
 {const _fh=UI.fieldDuelHud;UI.fieldDuelHud=()=>{const D=B&&B.duel;if(!D||!D.rt){D&&(D._rtHud=false);return _fh();}
   let el=$('bt-duel');$('battle').classList.add('dueling');if(!el){el=document.createElement('div');el.id='bt-duel';$('battle').appendChild(el);}el.hidden=false;el.classList.add('rt');
-  const A=D.a,E=D.b,side=(u,i,col)=>`<div class="fd-side">${portraitHTML(u.officer,44)}<div><b>${esc(u.officer.name)}</b><span class="small muted"> 무력 ${genWar(u)}</span>
+  const A=D.a,E=D.b,side=(u,i,col)=>`<div class="fd-side">${portraitHTML(u.officer,44)}<div><b>${esc(u.officer.name)}</b>${duelMe(u)}<span class="small muted"> 무력 ${genWar(u)}</span>
     <div class="fd-hp"><i id="rt-hp${i}" style="width:100%;background:${col}"></i><b id="rt-hpn${i}">100</b></div><div class="fd-st"><i id="rt-st${i}"></i></div></div></div>`;
   const me=!(D.auto||B.watch||D.view);
   const msg=D.phase==='end'?(D.win===A?`🏆 ${esc(E.officer.name)}을(를) 꺾었다!`:`💥 ${esc(A.officer.name)}이(가) 졌다…`):D.phase==='approach'?'두 장수가 진 앞으로 나온다… 병사들이 물러나 둘러선다':me?'적의 <b>예비 동작</b>(번쩍임·<b style="color:#ff7a5a">!</b>)을 보고 막거나 피하세요. 맞기 직전에 막으면 <b>받아치기</b>':D.view?'👁 '+mduWho(D):'👁 싸움을 맡기고 지켜보는 중';
-  el.innerHTML=`<div class="fd-top">${side(A,0,'#7fd16a')}<div class="fd-vs">VS<small id="rt-time"></small></div>${side(E,1,'#e0634e')}</div><div class="fd-msg">${msg}</div>
+  el.innerHTML=`<div class="fd-top">${B.spec.flip?side(E,1,'#7fd16a'):side(A,0,'#7fd16a')}<div class="fd-vs">VS<small id="rt-time"></small></div>${B.spec.flip?side(A,0,'#e0634e'):side(E,1,'#e0634e')}</div><div class="fd-msg">${msg}</div>
     <div class="fd-btns rt-btns">${me&&D.phase!=='end'?[['left','◀','A'],['right','▶','D'],['light','⚔ 베기','J'],['heavy','💥 강타 (누르고 있다 떼기)','K'],['block','🛡 막기 (누르고 있기)','L'],['dodge','💨 피하기','Space']].map(([k,l,key])=>`<button class="duel-mv rt-b" data-rt="${k}"><kbd>${key}</kbd>${l}</button>`).join(''):''}
       ${D.phase!=='end'&&!D.view?`<button class="small${D.auto?' on':''}" data-fdauto title="T">${D.auto?'🎮 직접 싸우기 (T)':'👁 맡기고 관전 (T)'}</button>`:''}</div>`;
   el.querySelectorAll('[data-rt]').forEach(b=>{const k=b.dataset.rt;const dn=e=>{e.preventDefault();rtDuelBtn(k,true);b.classList.add('on');},up=e=>{rtDuelBtn(k,false);b.classList.remove('on');};

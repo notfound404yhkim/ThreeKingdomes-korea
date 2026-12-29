@@ -29,9 +29,9 @@ function neglectNote(r){const g=neglect(r);if(!g||G.nations[r.owner].capital===r
 // ==================== 충성이 낮은 인재의 반란: 성공하기 쉬운 곳을 골라 노린다 ====================
 // 따르는 인물과 민심을 얻은 태수는 맡은 고을에서 독립한다(court.js). 그런 기반이 없는 태수와 다른 인재는 3고을 안의 빈 땅이나 허술한 고을을 재어 보고, 이길 만할 때만 일어선다
 const RV={loy:38,hops:3,need:1.15,div:180,max:6};
-const rebelMates=o=>officersOf(o.nation).filter(x=>x!==o&&!x.king&&x.id!==G.me&&x.status==='active'&&x.location===o.location&&!x.travel&&!x.marching&&!G.regions.some(r=>r.governor===x.id)&&x.loyalty<60&&bondOf(o,x)>=30).slice(0,2);
+const rebelMates=o=>officersOf(o.nation).filter(x=>x!==o&&!x.king&&!isMeAny(x.id)&&x.status==='active'&&x.location===o.location&&!x.travel&&!x.marching&&!G.regions.some(r=>r.governor===x.id)&&x.loyalty<60&&bondOf(o,x)>=30).slice(0,2);
 // 태수의 제 고을 기반: 따르는 인물(친밀 30 이상)과 고을 민심, 태수 자신의 민심도. 튼튼하면 다른 곳을 노리지 않고 제 고을에서 일어선다 (court.js governorRise)
-function homeBase(r,g){const fol=officersOf(g.nation).filter(x=>x!==g&&!x.king&&x.id!==G.me&&x.status==='active'&&x.location===r.id&&!x.travel&&!x.marching&&bondOf(g,x)>=30&&x.loyalty<85),score=fol.length*.5+Math.max(0,(r.loyalty-45)/35)+Math.max(0,(pubOf(g)-45)/50);return {fol,score,strong:r.loyalty>=50&&(score>=1.4||fol.length>0&&score>=1)};}
+function homeBase(r,g){const fol=officersOf(g.nation).filter(x=>x!==g&&!x.king&&!isMeAny(x.id)&&x.status==='active'&&x.location===r.id&&!x.travel&&!x.marching&&bondOf(g,x)>=30&&x.loyalty<85),score=fol.length*.5+Math.max(0,(r.loyalty-45)/35)+Math.max(0,(pubOf(g)-45)/50);return {fol,score,strong:r.loyalty>=50&&(score>=1.4||fol.length>0&&score>=1)};}
 // 제 고을에서 일어섰을 때: 따르는 인물은 물러나지 않고 새 나라에 남는다 (의병은 court.js militiaJoin)
 function homeRally(r,g,hb,nm,loy0,old){r.loyalty=Math.max(r.loyalty,loy0);for(const x of hb.fol){x.nation=nm;x.location=r.id;x.rank=null;x.traitorTo=null;x.loyalty=Math.max(72,x.loyalty);}
   if(hb.fol.length)logMsg(`${cJo(hb.fol.map(x=>x.name).join('·'),'이','가')} ${g.name}의 편에 섰다.`,isPlayer(old)?'war':'event');}

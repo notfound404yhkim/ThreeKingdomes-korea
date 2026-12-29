@@ -1327,20 +1327,21 @@ function autoBattle(spec){
   if(river){aMul*=(ag.transport||0)>0?.97:.88;const nv=g=>(g.patrol||0)*.6+(g.small||0)+(g.mid||0)*2+(g.large||0)*3.5;aMul*=1+clampN((nv(ag)-nv(dg))*.04,-.15,.15);}
   const eng=(g,def)=>{let s=0;for(const k of ['catapult','ballista','hwacha'])s+=(g[k]||0)*GEAR[k].power*(def&&spec.siege&&k==='ballista'?1.4:1);return s*powderMul((def?spec.def:spec.att).nation);};
   const pw=(t,m,g,def)=>(troopPower(t,50)+(troopsSum(t)>0?eng(g,def):0))*m;
-  let rounds=0;
+  let rounds=0,d0=troopsSum(spec.def.troops),mix=null;const LT=lateOf(spec);
   while(troopsSum(A)>0&&troopsSum(D)>0&&rounds<30){
-    rounds++;const pa=pw(A,aMul,ag),pd=pw(D,dMul,dg,true);
+    rounds++;if(rounds===LATE_R&&LT.length){for(const l of LT)for(const k in l.troops)D[k]=(D[k]||0)+l.troops[k];mix={...D};d0+=lateMen(LT);}/* 늦게 닿은 원군이 뛰어든다 */const pa=pw(A,aMul,ag),pd=pw(D,dMul,dg,true);
     const lossA=pd*.09*rnd(.8,1.2),lossD=pa*.09*rnd(.8,1.2);
     shave(A,lossA);shave(D,lossD);
     const ta=troopsSum(A),td=troopsSum(D);
-    if(ta<troopsSum(spec.att.troops)*aBreak||td<troopsSum(spec.def.troops)*dBreak)break;
+    if(ta<troopsSum(spec.att.troops)*aBreak||td<d0*dBreak)break;
   }
   const win=pw(A,aMul,ag)>pw(D,dMul,dg,true)*1.05&&troopsSum(A)>0?'att':'def';
   // 지는 쪽은 퇴각하며 더 잃는다
   if(win==='att')shave(D,troopsSum(D)*.5);else shave(A,troopsSum(A)*.3);
   // 병기·배도 잃는다: 이긴 쪽은 조금, 진 쪽 병기는 절반쯤 (배는 덜)
   const attGear=lossGear(ag,win==='att'?.1:.5,win==='att'?.08:.3),defGear=lossGear(dg,win==='def'?.1:.5,win==='def'?.08:.3);
-  return {winner:win,att:A,def:D,auto:true,offCas:[],attGear,defGear,wallLeft:spec.siege?Math.max(.2,1-((ag.catapult||0)*.08+(ag.ram||0)*.1)-rnd(.05,.2)):null};
+  let late;if(mix){late={};const D1={...D};for(const l of LT){const o=late[l.cid]={};for(const k in l.troops){const n=Math.min(D[k]||0,Math.round((D1[k]||0)*l.troops[k]/Math.max(1,mix[k])/10)*10);o[k]=n;D[k]-=n;}}}
+  return {...(late?{late}:{}),winner:win,att:A,def:D,auto:true,offCas:[],attGear,defGear,wallLeft:spec.siege?Math.max(.2,1-((ag.catapult||0)*.08+(ag.ram||0)*.1)-rnd(.05,.2)):null};
 }
 function lossGear(g,fe,fs){const o={};for(const k in g||{}){let n=g[k]||0;const f=GEAR[k]&&GEAR[k].kind==='ship'?fs:fe;for(let i=0;i<(g[k]||0);i++)if(Math.random()<f)n--;if(n>0)o[k]=n;}return o;}
 // 해산: 병사를 집으로 돌려보낸다 (행동력 없음). 고을이면 인구로 돌아가고 민심이 조금 오른다 · rid가 없으면 방랑군
@@ -1404,13 +1405,13 @@ async function resolveMarch(m,battleRunner,notify){
   const spec={region:t,byMe:!!m.byMe,att:{nation:m.nation,troops:m.troops,drill:m.drill||{},sq:m.sq||null,elite:m.elite||{},officers:tr?offs.concat([tr]):offs,train:m.train,gear:{...(m.gear||{})},food:m.food!=null?Math.round(m.food):null},def:{nation:t.owner,troops:defTroops,drill:{...(t.drill||{})},elite:{...(t.elite||{})},officers:defOffs,train:t.train,gear:{...gearOf(t)},food:Math.round(t.food||0)},
     siege:isSiege(t)&&!tr,gateOpen:!!tr,wall:tr?Math.round(t.wall*.3):t.wall,fortHp:!tr&&fortHpOf(t)?t.fortHp.slice():null,defense:tr?Math.round(defenseOf(t)*.3):defenseOf(t),terrainDef:t.terrain==='산악마을'?1.15:1.05,from:src,sea:roadType(...lastLeg(m))==='해로'};
   spec.naval=spec.sea&&!spec.siege;/* 성을 치는 상륙은 공성전, 그 밖의 바닷길은 해전 */
-  ensureMorale(spec);
+  ensureMorale(spec);if(troopsSum(defTroops)>0)lateFill(spec);/* 한 달 거리까지 온 원군 (latearmy.js) */
   let res;
   if(troopsSum(defTroops)<=0){res={winner:'att',att:m.troops,def:{},auto:true,offCas:[],bloodless:true,attGear:{...(m.gear||{})},defGear:{...gearOf(t)}};}
   else if(m.nation===G.player||t.owner===G.player||seenMarch(m))res=await battleRunner(spec);// 우리 전투와 눈에 보이는 이웃 전투 (관전을 고를 수 있다)
   else res=autoBattle(spec);
   if(m.ally){res.att={...res.att};allyAidReturn(m,res.att);}// 동맹 원군: 살아남은 만큼 제 나라로
-  if(typeof battleFame==='function')battleFame(spec,res);applyBattle(spec,res,m);if(merc)mercLeave(t,merc,res);if(t.allyG)allyGarrisonSettle(t);
+  const late=latePre(spec,res);if(typeof battleFame==='function')battleFame(spec,res);applyBattle(spec,res,m);if(merc)mercLeave(t,merc,res);if(t.allyG)allyGarrisonSettle(t);latePost(spec,res,late);
   if(notify)notify(spec,res);
 }
 function mercJoin(t){const N=G.nations[G.player],me=meOf();if(!N||!N.wander||!N.merc||N.merc.by!==t.owner||!me||me.location!==t.id||me.status!=='active'||me.travel)return null;

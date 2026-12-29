@@ -37,6 +37,25 @@ const BT_ASSETS=()=>{
 };
 const BA=k=>img(B.assets[k]);
 
+// ---------- 그림 받기 ----------
+// 땅·성벽·소품은 전장을 구울 때 꼭 있어야 하므로 기다린다. 큰 병기 그림과 불꽃은 그 싸움에 나온 것만 잠깐 기다리고, 나머지는 쓰일 때 뒤에서 받는다
+// (병기 그림 한 장이 병사 그림 열 장 크기라, 모두 기다리면 휴대폰에서 전장이 늦게 열린다)
+function btSheets(spec){const S=new Set();for(const s of [spec.att,spec.def,...(spec.att.allies||[]),...(spec.def.allies||[])]){for(const k in s.troops)if(s.troops[k]>0&&UT[k])unitSprites(s.nation,k).forEach(id=>S.add(id));for(const o of s.officers||[])if(o&&o.sprite)S.add(o.sprite);}return [...[...S].map(sheetPath),...[...S].map(eraMotionPath).filter(Boolean)];}
+const BT_LATE=['s_catapult','s_ballista','s_ram','s_ladder','s_hwacha','s_sladder','sladder','powderFx','singijeon'];
+function btLoad(spec,assets){
+  const gear=new Set([spec.att,spec.def,...(spec.att.allies||[]),...(spec.def.allies||[])].flatMap(s=>Object.keys(s.gear||{}).filter(k=>s.gear[k]>0))),late=new Set(BT_LATE);
+  const must=Object.keys(assets).filter(k=>!late.has(k)).map(k=>assets[k]),men=btSheets(spec),soon=[...gear].map(k=>assets['s_'+k]).filter(Boolean),all=[...must,...men];let n=0;
+  const me=B,cap=(p,ms)=>Promise.race([p,new Promise(r=>setTimeout(r,ms))]),show=()=>{n++;const m=document.getElementById('bt-mid');if(B===me&&B.phase==='loading'&&m)m.innerHTML=`<b>전장을 준비하는 중… ${Math.min(99,Math.round(n/all.length*100))}%</b>`;};
+  // 병사 그림부터 받고 병기 그림은 그다음에 받는다. 한 장이 끝내 오지 않아도 전장은 열린다
+  const first=Promise.all(all.map(s=>loadImg(s).then(show)));
+  return cap(first,15000).then(()=>soon.length?cap(loadAll(soon),900):null);}
+// 곧 벌어질 싸움의 병사 그림을 미리 받아 둔다 (우리 군대가 가는 곳 · 우리에게 오는 군대)
+const BTW={key:''};
+function btWarm(){if(typeof G==='undefined'||!G||!G.marches||B)return;const L=G.marches.filter(m=>m.nation===G.player||R(m.to)&&R(m.to).owner===G.player),key=G.turn+'|'+L.map(m=>m.id).join(',');if(!L.length||BTW.key===key)return;BTW.key=key;
+  setTimeout(()=>{if(B||!G)return;try{const S=new Set(),side=(n,t,O)=>btSheets({att:{nation:n,troops:t||{},officers:O},def:{nation:n,troops:{},officers:[]}}).forEach(x=>S.add(x)),of=l=>(l||[]).map(OFF).filter(Boolean);
+    for(const m of L){const r=R(m.to);side(m.nation,m.troops,of(m.officers));if(r&&r.owner!==m.nation)side(r.owner,r.troops,officersOf(r.owner).filter(o=>o.location===r.id).slice(0,8));if(S.size>40)break;}
+    loadAll([...S]);}catch(e){console.warn(e);}},1200);}
+
 // ---------- 시작 ----------
 // spec: strategy.js의 전투 정보, playerSide: 0 공격 / 1 수비
 // opts.watch: 관전 — 양쪽 모두 컴퓨터가 지휘하고 나는 보기만 한다
@@ -47,14 +66,12 @@ function runBattle(spec,playerSide,opts={}){
       blobs:[],segs:[],zones:[],props:[],stones:[],bridges:[],crossings:[],sel:new Set(),cam:{z:1,x:BW/2,y:BH/2},shake:0,uid:0,sqid:0,aiT:[0,0],endT:0,autoPlayer:false,
       dif:DIF(),weather:pickWeather(spec),yMin:60,yMax:BH-40,log:[]};B.tod=pickTod(spec);B.winter=isWinter();
     UI.showBattle();{const bt=document.getElementById('battle');if(bt)bt.classList.remove('dueling');}
-    const sheets=new Set();
-    for(const s of [spec.att,spec.def,...(spec.att.allies||[]),...(spec.def.allies||[])]){for(const k in s.troops)if(s.troops[k]>0&&UT[k])unitSprites(s.nation,k).forEach(id=>sheets.add(id));for(const o of s.officers)sheets.add(o.sprite);}
-    await loadAll([...Object.values(assets),...[...sheets].map(sheetPath),...[...sheets].map(eraMotionPath).filter(Boolean)]);
+    await btLoad(spec,assets);
     buildField();buildArmies();
     for(const s of [0,1])autoDeploy(s);
     if(spec.hunt)huntScatter();
     B.phase='deploy';B.cam={z:1,x:BW/2,y:BH/2};
-    if(spec.duelMode){B.autoPlayer=true;UI.battleHud(true);startFight();const ga=B.units.find(u=>u.isGen&&u.side===0),gb=B.units.find(u=>u.isGen&&u.side===1);if(ga&&gb){ga.x=BW/2-420;gb.x=BW/2+420;ga.y=gb.y=(B.yMin+B.yMax)/2;startFieldDuel(ga,gb,true);const D=B.duel;for(const u of B.units)if(!u.isGen){const a=(u.side?-Math.PI/2:Math.PI/2)+Math.random()*Math.PI,rr=D.R*rnd(1.05,1.4);u.x=D.cx+Math.cos(a)*rr;u.y=clampN(D.cy+Math.sin(a)*rr/1.7,B.yMin,B.yMax);u.facing=u.x<D.cx?1:-1;}B.cam={z:2.7,x:BW/2,y:ga.y+70};}return;}
+    if(spec.duelMode){B.autoPlayer=true;UI.battleHud(true);startFight();const ga=B.units.find(u=>u.isGen&&u.side===0),gb=B.units.find(u=>u.isGen&&u.side===1);if(ga&&gb){const fl=spec.flip?-1:1;/* 유저끼리: 받은 쪽 화면에서도 청한 사람이 왼쪽 */ga.x=BW/2-420*fl;gb.x=BW/2+420*fl;ga.y=gb.y=(B.yMin+B.yMax)/2;startFieldDuel(ga,gb,true);const D=B.duel;for(const u of B.units)if(!u.isGen){const a=(!u.side!==!!spec.flip?Math.PI/2:-Math.PI/2)+Math.random()*Math.PI,rr=D.R*rnd(1.05,1.4);u.x=D.cx+Math.cos(a)*rr;u.y=clampN(D.cy+Math.sin(a)*rr/1.7,B.yMin,B.yMax);u.facing=u.x<D.cx?1:-1;}B.cam={z:2.7,x:BW/2,y:ga.y+70};}return;}
     if(opts.watch){B.watch=true;B.mine=!!opts.mine;B.autoPlayer=true;B.speed=1.5;}
     UI.battleHud(true);skyIntro();
     if(B.watch){const me=B;setTimeout(()=>{if(B===me)startFight();},1200);}
@@ -158,12 +175,18 @@ function buildArmies(){
     const cd={};for(const x of skillList)cd[x.o.id+':'+x.k]=6;// 싸움이 시작되고 6초 뒤부터 쓸 수 있다
     return {i,nation:d.nation,color:NATIONS[d.nation].color,dark:NATIONS[d.nation].dark,officers:[...(d.officers||[]),...allyOffs],train:d.train||50,start:0,men:armyMen(d),rally:0,
       morale:d.morale,moraleWhy:d.moraleWhy||[],passive,skillList,cd,food:d.food!=null?d.food:null,starve:false};});
-  [s.att,s.def].forEach((d0,side)=>{for(const d of [d0,...(d0.allies||[])]){const ally=d!==d0;
+  [s.att,s.def].forEach((d0,side)=>{for(const d of [d0,...(d0.allies||[])])armySquads(d,side,d!==d0);
+    B.sides[side].start=B.units.filter(u=>u.side===side).length;
+  });
+  buildGear();if(B.sea)seaArmies();
+}
+// 한 무리의 병사를 분대로 나누어 세운다 (late: 싸움 도중에 닿은 원군 · latearmy.js)
+function armySquads(d,side,ally,late){const s=B.spec;{
     const units=unitsOf(d.nation);const order=Object.keys(d.troops).filter(k=>d.troops[k]>0&&UT[k]);
     // 병과마다 분대로 나누기
     const groups=[];
     // 그 고을의 부대 편성을 따른다 (부대마다 따로, 큰 부대는 다시 나눔)
-    const rg=!ally&&s.region&&typeof squadsOf==='function'&&s.region.owner===d.nation&&s.region.troops?s.region:null;
+    const rg=!ally&&!late&&s.region&&typeof squadsOf==='function'&&s.region.owner===d.nation&&s.region.troops?s.region:null;
     for(const k of order){const sl=rg?squadsOf(rg,k):(d.sq&&d.sq[k]&&d.sq[k].length&&typeof sqScale==='function'?sqScale(d.sq[k],d.troops[k]):null);const S=sl?sl.reduce((a,b)=>a+b.n,0):0;
       let parts0=S>0?sl.map(x=>({men:d.troops[k]*x.n/S,dr:x.d,c:x.c,h:x.h})):[{men:d.troops[k],dr:null}];
       // 병사 그림 둘보다 작은 부대는 앞 부대에 붙인다 (훈련도는 머릿수로 섞음)
@@ -204,9 +227,6 @@ function buildArmies(){
       sq.name=(sq.general?sq.general.officer.name+' ':sq.cmdO?sq.cmdO.name+' 휘하 ':'')+(sp?sp.icon:'')+(sq.units.some(u=>!u.isGen)?sq.ut.name+(UT[gq.type].beast?' 무리':'대'):'친위대');
       if(sq.units.length)B.squads.push(sq);
     }}
-    B.sides[side].start=B.units.filter(u=>u.side===side).length;
-  });
-  buildGear();if(B.sea)seaArmies();
 }
 // ---------- 공성병기·배 ----------
 // 끌고 온 병기와 배를 전장에 세운다. 쓸 수 없는 것(들판의 충차, 강 없는 곳의 배)은 뒤에 남겨 두었다가 그대로 돌려받는다.
@@ -1124,10 +1144,10 @@ function aiCommand(side,only){
   if(!foes.length)return;
   if(!only)aiSkills(side);
   const cen=q=>squadCenter(q);
-  const defendingFort=B.fort&&side===1&&B.segs.some(s=>!s.dead&&!s.tower);
+  const fortHold=B.fort&&side===1&&B.segs.some(s=>!s.dead&&!s.tower);
   const men=a=>a.filter(q=>!q.machine);
   const myPow=men(mine).reduce((a,q)=>a+aliveUnits(q).length*q.ut.hp,0),foePow=men(foes).reduce((a,q)=>a+aliveUnits(q).length*q.ut.hp,0);
-  const cautious=!defendingFort&&side===1&&myPow<foePow*.7&&B.time<40;
+  const cautious=!fortHold&&side===1&&myPow<foePow*.7&&B.time<40;
   // 강 수비: 강을 사이에 두고 여울·배다리 앞을 지킨다 (적이 건너오면 친다)
   const rv=B.river,riverDef=rv&&!rv.open&&!B.fort&&side===1&&myPow<foePow*1.8;
   const landFoes=foes.filter(f=>!f.ship);
@@ -1138,7 +1158,8 @@ function aiCommand(side,only){
     if(q.ut.prey&&B.spec.hunt)continue;/* 사냥감은 preyTick이 몬다 */
     if(!landFoes.length)continue;
     const c=cen(q);
-    const near=landFoes.map(f=>({f,c:cen(f)})).map(o=>({...o,d:Math.hypot(o.c.x-c.x,o.c.y-c.y)})).sort((a,b)=>a.d-b.d);
+    const defendingFort=fortHold&&!(q.late&&!inFort(c.x,c.y));/* 성 밖에 닿은 원군은 성을 에운 적을 친다 */
+    const near=landFoes.map(f=>({f,c:cen(f)})).map(o=>({...o,d:Math.hypot(o.c.x-c.x,o.c.y-c.y)})).sort((a,b)=>a.d-b.d);if(fortHold&&!defendingFort)near.sort((a,b)=>inFort(a.c.x,a.c.y)-inFort(b.c.x,b.c.y)||a.d-b.d);
     const n0=near[0];const cls=q.ut.cls;
     if(riverDef&&cls!=='support'){
       const crossed=near.filter(o=>o.c.x>rv.x+rv.hw*.3&&!o.f.machine);
@@ -1312,8 +1333,8 @@ function finishBattle(winner,why){
     for(const u of B.units){if(u.side!==side||u.isGen||u.machine)continue;
       let men=0;if(!u.dead){men=u.desert?B.fig*.3:u.fled||u.sq.routed?B.fig*(won?.9:.6):B.fig;}else if(won)men=B.fig*.25;// 도망병은 대부분 돌아오지 않는다 · 이긴 쪽은 부상병 일부가 돌아온다
       if(!won&&!u.dead&&!u.fled&&!u.sq.routed&&!u.desert)men=B.fig*.7;// 진 쪽은 물러나며 흩어진다
-      out[u.type]=(out[u.type]||0)+men;}
-    for(const k in out)out[k]=Math.round(out[k]/10)*10;
+      const bag=u.sq.late?(res.late=res.late||{})[u.sq.late]=res.late[u.sq.late]||{}:out;bag[u.type]=(bag[u.type]||0)+men;}
+    for(const k in out)out[k]=Math.round(out[k]/10)*10;if(side)for(const c in res.late||{})for(const k in res.late[c])res.late[c][k]=Math.round(res.late[c][k]/10)*10;
     for(const u of B.units)if(u.side===side&&u.isGen){
       if(u.dead)res.offCas.push({id:u.officer.id,fate:u.officerFate==='captured'&&won&&!u.duelCap?'injured':u.officerFate,by:B.sides[1-side].nation});
       else if(!won&&Math.random()<.12)res.offCas.push({id:u.officer.id,fate:'captured',by:B.sides[1-side].nation});}
@@ -2391,9 +2412,9 @@ function finishFieldDuel(){const D=B.duel;if(!D)return;const W=D.win,L=W===D.a?D
 // 그리기: 바닥에 둘레, 두 장수 머리 위 큰 체력
 function drawFieldDuel(ctx,V){const D=B.duel,d=BV.dpr,P=(x,y)=>({x:(x-V.x0)*V.s,y:(y-V.y0)*V.s}),c=P(D.cx,D.cy);
   ctx.save();ctx.globalAlpha=.35;ctx.strokeStyle='#ffe2a0';ctx.lineWidth=3*d;ctx.setLineDash([10*d,8*d]);ctx.beginPath();ctx.ellipse(c.x,c.y,D.R*.82*V.s,D.R*.82/1.7*V.s,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.restore();
-  [[D.a,D.hp[0],'#7fd16a'],[D.b,D.hp[1],'#e0634e']].forEach(([u,hp,col])=>{const p=P(u.x,u.y),y=p.y-u.size*2.35*V.s-14*d,w=110*d;
+  const _fl=B.spec.flip;[[D.a,D.hp[0],_fl?'#e0634e':'#7fd16a'],[D.b,D.hp[1],_fl?'#7fd16a':'#e0634e']].forEach(([u,hp,col])=>{const p=P(u.x,u.y),y=p.y-u.size*2.35*V.s-14*d,w=110*d;
     ctx.fillStyle='rgba(0,0,0,.7)';roundRect(ctx,p.x-w/2-2*d,y-2*d,w+4*d,12*d,4*d);ctx.fill();ctx.fillStyle=col;ctx.fillRect(p.x-w/2,y,w*Math.max(0,hp)/100,8*d);
-    ctx.font=`bold ${Math.round(10*d)}px "Malgun Gothic",sans-serif`;ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(Math.max(0,Math.round(hp)),p.x,y+4*d);});
+    ctx.font=`bold ${Math.round(10*d)}px "Malgun Gothic",sans-serif`;ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(Math.max(0,Math.round(hp)),p.x,y+4*d);if(B.spec.duelMode&&u.officer.id===G.me){ctx.font=`bold ${Math.round(14*d)}px "Malgun Gothic",sans-serif`;ctx.lineWidth=3*d;ctx.strokeStyle='#000b';ctx.strokeText('나 ▼',p.x,y-11*d);ctx.fillStyle='#ffe27a';ctx.fillText('나 ▼',p.x,y-11*d);}});
   if(D.phase!=='approach'&&!D.rt){ctx.font=`bold ${Math.round(16*d)}px "Malgun Gothic",sans-serif`;ctx.textAlign='center';ctx.lineWidth=4*d;ctx.strokeStyle='#000a';const t=D.phase==='end'?'':`${D.round+(D.phase==='ready'?1:0)}합`;ctx.strokeText(t,c.x,c.y-215*V.s);ctx.fillStyle='#ffe9a8';ctx.fillText(t,c.x,c.y-215*V.s);}}
 
 // 조종 중인 장수의 공격 명령 (병사와 같은 방식): 적을 누르면 장수와 장수 분대가 그 적을 쫓아가 싸우고, 빈 곳이면 가는 길에 만나는 적과 싸우며 그리로 간다
@@ -2406,13 +2427,13 @@ function ctrlAttackAt(w,p){const g=B.ctrl;if(!g||g.dead)return;const q=g.sq;cons
 
 // ---------- 단독 일기토 (주막의 떠돌이 무사·무예로 겨루는 재야 인물): 고을 들판에서 두 사람이 맞붙고 구경꾼이 둘러선다 ----------
 // foe = {name, stats, sprite, role}. 돌아오면 {won, hp, foeHp, rounds} (그만두면 null)
-async function soloDuel(r,me,foe){
+async function soloDuel(r,me,foe,flip){
   const fo={id:-(1000+Math.floor(Math.random()*1e6)),nation:'재야',name:foe.name,role:foe.role||'장군',stats:{lead:50,war:60,int:40,pol:40,cha:50,...foe.stats},sprite:foe.sprite,status:'active',skills:[],items:[],loyalty:0};
   const spec={region:r,npc:true,duelMode:true,weather:'clear',
     att:{nation:G.player,troops:{hunters:40,hunterb:20},drill:{},elite:{},officers:[me],train:50,gear:{},food:null,morale:70,moraleWhy:[]},
     def:{nation:'재야',troops:{hunters:30,hunterb:20},drill:{},elite:{},officers:[fo],train:50,gear:{},food:null,morale:70,moraleWhy:[]},
     siege:false,wall:0,defense:0,terrainDef:1,from:r.id,sea:false};
-  const back=fightBack();spec.backLabel=back.label;const res=await runBattle(spec,0);
+  if(flip)spec.flip=true;const back=fightBack();spec.backLabel=back.label;const res=await runBattle(spec,0);
   await fightReturn(back);
   return res&&res.duel?res.duel:{won:res&&res.winner==='att',hp:0,foeHp:0,rounds:0};}
 // 맡겨서 치르는 일기토 (같은 규칙을 계산으로)
