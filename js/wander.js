@@ -188,11 +188,11 @@ function wanderMonthly(){for(const n of turnNations()){const N=G.nations[n];if(!
 // ============================================================
 //  잠입: 내가 직접 남의 고을 성안으로 들어가 선동·이간·방화·정탐을 한다
 //  들어가는 길은 둘 — 몰래 숨어들기(치안이 높을수록 어렵다) 또는 경비를 쳐부수고 들어가기(지키는 장수·병사와 싸움)
-//  성안에서 일을 할수록 들킬 위험이 커지고, 들키면 다치거나 붙잡힌다. 잠입은 그달 안에만 이어진다.
+//  성안에서 일을 할수록 들킬 위험이 커지고, 들키면 다치거나 붙잡힌다. 스스로 빠져나올 때까지 성안에 머문다 (intrude.js).
 // ============================================================
-const infilOf=()=>{const me=meOf();return me&&me.infil&&me.infil.turn===G.turn?me.infil:null;};
+const infilOf=()=>{const me=meOf();const r=me&&me.infil&&R(me.infil.r);return r&&me.status==='active'&&!me.travel&&!me.marching&&r.owner!==G.player?me.infil:null;};
 function infilTargets(){const me=meOf();if(!me||me.status!=='active'||me.travel||me.marching||!me.location)return [];
-  return [me.location,...neighborsOf(me.location)].filter(id=>R(id).owner!==G.player);}
+  const f=infilOf();return [...new Set([me.location,...neighborsOf(me.location),...(f?[f.r,...neighborsOf(f.r)]:[])])].filter(id=>R(id).owner!==G.player);}
 function guardOf(r){return G.officers.filter(o=>o.status==='active'&&o.nation===r.owner&&o.location===r.id&&!o.marching&&!(o.injured>0)).sort((a,b)=>b.stats.war-a.stats.war)[0]||null;}
 function infilPlan(r){const me=meOf();const sk=hasSkill(me,'spy')?.15:0,disc=gS(r,'discipline')?.12:0;
   const sneak=clampN(.92-r.order/105+(ST(me,'int')+ST(me,'war'))/520+sk-disc-(r.governor?.05:0),.05,.92);
@@ -206,12 +206,12 @@ function infCaught(r,sev){const me=meOf();me.infil=null;const x=Math.random();
   if(x<.07*sev){capture(me,r.owner);return `${r.owner}에 붙잡혔다! 갇혀 있는 동안은 움직일 수 없다 — 몸값을 내거나 상대가 풀어 줄 때까지 기다려야 한다.`;}
   if(x<.55){wound(me,x<.25);return '들켜서 다친 채 간신히 빠져나왔다.';}
   return '들킬 뻔해 서둘러 빠져나왔다.';}
-function infiltrate(rid,mode){const e=infCheck(rid);if(e)return {ok:false,msg:e};if(!infilTargets().includes(rid))return {ok:false,msg:'내가 있는 고을이나 그 이웃 고을에만 잠입할 수 있습니다'};
-  const r=R(rid),me=meOf(),N=G.nations[G.player],p=infilPlan(r);if(infilOf()&&infilOf().r===rid)return {ok:false,msg:'이미 성안에 있습니다'};
+function infiltrate(rid,mode,won,gid){const e=infCheck(rid);if(e)return {ok:false,msg:e};if(!infilTargets().includes(rid))return {ok:false,msg:'내가 있는 고을이나 그 이웃 고을에만 잠입할 수 있습니다'};
+  const r=R(rid),me=meOf(),N=G.nations[G.player],p=infilPlan(r);if(gid&&OFF(gid))p.guard=OFF(gid);/* 겨루는 동안 다친 이가 있어도 상대는 그대로 */if(infilOf()&&infilOf().r===rid)return {ok:false,msg:'이미 성안에 있습니다'};
   N.ap--;gainExp(me,1);
   if(mode==='sneak'){if(Math.random()<p.sneak){me.infil={r:rid,turn:G.turn,alert:0};return {ok:true,msg:`어둠을 틈타 ${r.displayName} 성안으로 숨어들었다.`};}
     return {ok:false,msg:`${r.displayName}의 경비에 걸렸다. `+infCaught(r,1),caught:true};}
-  if(Math.random()<p.fight){me.infil={r:rid,turn:G.turn,alert:1.5};r.order=Math.max(0,r.order-3);gainExp(me,1,'war');
+  if(won==null?Math.random()<p.fight:won){me.infil={r:rid,turn:G.turn,alert:1.5};r.order=Math.max(0,r.order-3);gainExp(me,1,'war');
     if(p.guard){wound(p.guard,Math.random()<.3);addMerit(me,1);return {ok:true,msg:`성문을 지키던 ${p.guard.name}을(를) 쓰러뜨리고 ${r.displayName}에 들어갔다! (소란이 나서 들킬 위험이 크다)`};}
     shave(r.troops,p.sentries*.5);return {ok:true,msg:`파수꾼 ${fmt(p.sentries)}명을 물리치고 ${r.displayName}에 들어갔다! (소란이 나서 들킬 위험이 크다)`};}
   wound(me,Math.random()<.35);me.infil=null;return {ok:false,msg:`${p.guard?p.guard.name+'에게':'파수꾼에게'} 막혀 다친 채 물러났다.`};}

@@ -3,6 +3,7 @@
    - 지닌 돈: o.pk (내 인물이 몸에 지닌 금전). 고을 창고와 따로이고, 다른 고을에 가거나 자리를 잃어도 내 것이다
      · 꺼내기: 내가 왕이거나 태수(관할 포함)인 고을에 몸소 있을 때만. 넣기: 우리 땅이면 어디서나
      · 내 물건 사기·노름·의뢰·만남처럼 내 일에 쓰는 돈은 지닌 돈이 먼저 나간다 (huntPay · goodsPay · buyItem · gbGold)
+     · 의뢰·보물찾기 사례금, 사냥감·낚시·내 물건을 판 돈은 창고가 아니라 지닌 돈이 된다 (huntPay · sellOwn)
      · 한 달에 창고의 3할(적어도 100)을 넘게 꺼내면 민심이 떨어지고, 태수는 왕과도 멀어진다
    - 재무: monthly() · officersMonthly() 와 같은 식으로 고을마다 들고 나는 것을 셈한다 (finTown). 나라 합계는 그 합
    - F1: 전략 지도 ↔ 고을 (전투의 F1은 장수 고르기 그대로)
@@ -36,8 +37,8 @@ function pkDialog(rid){const me=meOf();if(!me||isWander())return;const r=R(rid)|
     const go=res=>{toast(res.msg,3500);resSfx(res,'gift');if(res.ok){logMsg(res.msg);refreshAll();pkDialog(r.id);}};
     n.oninput=say;box.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>{n.value=b.dataset.pk;say();});box.querySelector('#pk-out').onclick=()=>go(pkDraw(r.id,val()));box.querySelector('#pk-put').onclick=()=>go(pkPut(r.id,val()));box.querySelector('#pk-all').onclick=()=>go(pkPut(r.id,pkOf(me)));say();});}
 // 상단 칸: 다스리는 고을이면 「지닌 돈 · 금고 출금」, 아니면 지닌 돈이 있을 때만 덧붙인다
-{const _pr=purseResHTML;purseResHTML=function(r){const h=_pr.apply(this,arguments),me=meOf();if(!me||isWander()||r.owner!==G.player)return h;const rule=pkRules(r),v=pkOf(me);if(!rule&&!v)return h;
-  const t=`<div class="res ico clickable res-purse res-pk" onclick="pkDialog(${r.id})" title="내가 몸에 지닌 금전입니다. 누르면 금고에서 꺼내거나 넣습니다"><i class="ri gold">${cic('gold')}</i><div><small>지닌 돈${rule?' · 금고 출금':''}</small><b>${fmt(v)}</b></div></div>`;return rule?t:h+t;};}
+{const _pr=purseResHTML;purseResHTML=function(r){const h=_pr.apply(this,arguments),me=meOf();if(!me||isWander()||r.owner!==G.player)return h;const rule=pkRules(r),v=pkOf(me);
+  const t=`<div class="res ico clickable res-purse res-pk" onclick="pkDialog(${r.id})" title="내가 몸에 지닌 금전입니다. 누르면 금고에서 꺼내거나 넣습니다"><i class="ri gold">${cic('gold')}</i><div><small>내가 지닌 돈${rule?' · 금고 출금':''}</small><b>${fmt(v)}</b></div></div>`;return rule?t:h+t;};}
 // 떠돌이가 되면 지닌 돈은 무리의 돈이 된다. 내 인물이 죽어 다음 사람으로 이어지면 지닌 돈을 물려받는다
 function pkTidy(){const me=G&&meOf();if(!me)return;if(G.pkMe!=null&&G.pkMe!==G.me){const o=OFF(G.pkMe);if(o&&o.status==='dead'&&pkOf(o)){const v=pkOf(o);me.pk=pkOf(me)+v;o.pk=0;logMsg(`${cJo(o.name,'이','가')} 지녔던 ${fmt(v)}금을 물려받았다.`);}}G.pkMe=G.me;
   if(isWander()&&pkOf(me)){const v=pkOf(me);me.pk=0;G.nations[G.player].gold+=v;logMsg(`지니고 있던 ${fmt(v)}금을 무리의 살림에 보탰다.`);}}
@@ -65,19 +66,20 @@ function finAll(L,whole){const T=L.map(r=>r.r?r:finTown(r)),o={T,mk:0,inc:0,farm
 // 상단·징병 창이 쓰는 나라 살림도 같은 셈으로
 {const _bo=budgetOf;budgetOf=function(n){const N=G.nations[n];if(!N||N.wander)return _bo.apply(this,arguments);const x=finAll(regionsOf(n),true),netG=x.g,netF=x.f,toHarvest=G.month<=9?9-G.month:21-G.month,monG=netG<0?N.gold/-netG:99,monF=netF<0?N.food/-netF:99;N._harvest=x.hv;
   return {inG:x.inG,outG:x.outG,inF:x.inF,outF:x.outF,netG,netF,monG,monF,lvG:netG<0&&N.gold+netG<0?2:netG<0&&monG<3?1:0,lvF:netF<0&&N.food+netF<0?2:netF<0&&(monF<3||monF<toHarvest&&monF<5)?1:0,toHarvest,harvest:x.hv};};}
-const finMine=()=>{const me=meOf();return isKing()?regionsOf(G.player):regionsOf(G.player).filter(r=>me&&r.governor===me.id||ruleDomain().has(r.id));};
+// 내 관할: 내가 직접 꾸리는 고을만 (다른 태수가 맡은 곳은 뺀다)
+const finMine=()=>{const me=meOf(),K=isKing(),D=ruleDomain();return regionsOf(G.player).filter(r=>{const g=r.governor&&OFF(r.governor);if(g&&me&&g===me)return true;if(g&&g.status==='active'&&g.nation===G.player)return false;return K||D.has(r.id);});};
 const finN=v=>fmt(Math.abs(Math.round(v))),finSg=v=>`<b class="${v<0?'fn-m':'fn-p'}">${Math.round(v)<0?'−':'+'}${finN(v)}</b>`;
 const FIN_COL=[['name','고을'],['farm','🌾 농지'],['inc','🏪 시장·세금'],['army','⚔ 병사 운용비'],['g','금전 남음'],['f','식량 남음'],['store','창고 (금전 · 식량)']];
-function finSort(k){const s=UI.finS||{k:'name',d:1};UI.finS={k,d:s.k===k?-s.d:k==='name'?1:-1};finDialog('sum');}
+function finSort(k){const s=UI.finS||{k:'name',d:1};UI.finS={k,d:s.k===k?-s.d:k==='name'?1:-1};finDialog(UI.finV||'sum');}
 function finTable(T){const s=UI.finS||{k:'name',d:1},v={name:t=>t.r.displayName,farm:t=>t.farm,inc:t=>t.inc,army:t=>t.armyG,g:t=>t.g,f:t=>t.f,store:t=>t.gold}[s.k],cap=capOf(G.player);
   const L=T.slice().sort((a,b)=>s.d*(s.k==='name'?v(a).localeCompare(v(b),'ko'):v(a)-v(b)));
   return `<h4 class="fn-h">고을별 <small class="muted">${T.length}곳 · 고을을 누르면 자세히 · 제목을 누르면 정렬</small></h4><div class="fn-wrap"><table class="fn-tb"><thead><tr>${FIN_COL.map(([k,n])=>`<th class="${s.k===k?'on':''}" onclick="finSort('${k}')">${n}${s.k===k?(s.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>${L.map(t=>{const gv=t.r.governor&&OFF(t.r.governor);
     return `<tr onclick="finDialog(${t.r.id})"><td><b>${t.r===cap?'★ ':''}${esc(t.r.displayName)}</b><small>${gv?esc(gv.name):t.r===cap?'도읍':'태수 없음'}</small></td><td>+${finN(t.farm)}<small>식량</small></td><td>+${finN(t.inc)}<small>금전</small></td><td>−${finN(t.armyG)}<small>군량 −${finN(t.armyF)}</small></td><td>${finSg(t.g)}</td><td>${finSg(t.f)}</td><td class="${t.gold+t.g<0||t.food+t.f<0?'fn-bad':''}">${finN(t.gold)}<small>식량 ${finN(t.food)}</small></td></tr>`;}).join('')}</tbody></table></div>`;}
-function finDialog(v){if(!G)return;if(isWander())return budgetDialog();const me=meOf(),M=finMine(),king=isKing(),cap=capOf(G.player),many=!king&&M.length>1,loc=me&&me.location&&R(me.location),own=M.length?M:loc&&loc.owner===G.player?[loc]:[];
-  if(v==null)v=king||!own.length?'sum':many?'sum':own[0].id;if(typeof v==='number'&&(!R(v)||R(v).owner!==G.player))v='sum';if(v==='sum'&&!king&&!many)v='nat';
-  const town=typeof v==='number'?R(v):null,all=v==='nat'||v==='sum'&&king,x=town?finTown(town):finAll(all?regionsOf(G.player):M,all);
-  const opts=(king?M:own).slice().sort((a,b)=>a.displayName.localeCompare(b.displayName,'ko'));if(town&&!opts.includes(town))opts.unshift(town);
-  const tab=(k,n,on)=>`<button class="${on?'on':''}" onclick="finDialog('${k}')">${n}</button>`,tabs=(king?tab('sum','🏯 나라 전체',!town):(many?tab('sum','🏘 내 관할 합계',v==='sum'):'')+tab('nat','🏯 나라 전체',v==='nat'))+(opts.length?`<select id="fn-sel"><option value="">고을 고르기…</option>${opts.map(r=>`<option value="${r.id}" ${r===town?'selected':''}>${r===cap?'★ ':''}${esc(r.displayName)}</option>`).join('')}</select>`:'');
+function finDialog(v){if(!G)return;if(isWander())return budgetDialog();const me=meOf(),M=finMine(),king=isKing(),cap=capOf(G.player),many=M.length>1,loc=me&&me.location&&R(me.location),own=M.length?M:loc&&loc.owner===G.player?[loc]:[];
+  if(v==null)v=many?'sum':own.length?own[0].id:'nat';if(typeof v==='number'&&(!R(v)||R(v).owner!==G.player))v='sum';if(v==='sum'&&!many)v='nat';UI.finV=v;
+  const town=typeof v==='number'?R(v):null,all=v==='nat',x=town?finTown(town):finAll(all?regionsOf(G.player):M,all);
+  const opts=own.slice().sort((a,b)=>a.displayName.localeCompare(b.displayName,'ko'));if(town&&!opts.includes(town))opts.unshift(town);
+  const tab=(k,n,on)=>`<button class="${on?'on':''}" onclick="finDialog('${k}')">${n}</button>`,tabs=((many?tab('sum',`🏘 내 관할 ${M.length}곳`,v==='sum'):'')+tab('nat','🏯 나라 전체',v==='nat'))+(opts.length?`<select id="fn-sel"><option value="">고을 고르기…</option>${opts.map(r=>`<option value="${r.id}" ${r===town?'selected':''}>${r===cap?'★ ':''}${esc(r.displayName)}</option>`).join('')}</select>`:'');
   const card=(i,n,val,sub)=>`<div class="fn-c"><small>${i} ${n}</small><div>${val}</div><small class="muted">${sub}</small></div>`;
   const rows=(a,s,c)=>a.map(([k,n])=>`<tr><td>${k}</td><td class="num ${c}">${s}${finN(n)}</td></tr>`).join('')||'<tr><td class="muted">없음</td><td></td></tr>';
   const box=(ic,t,have,ins,outs,gi,go,net)=>{const nx=have+net,lv=net<0&&nx<0?2:net<0&&have/-net<3?1:0;return `<div class="bud${lvCls(lv)}"><h4>${ic} ${t} ${lvMark(lv)}</h4><table class="bud-t"><tbody><tr><th>벌이</th><th class="num green">+${finN(gi)}</th></tr>${rows(ins,'+','green')}<tr><th>나가는 것</th><th class="num red">−${finN(go)}</th></tr>${rows(outs,'−','red')}
@@ -88,14 +90,14 @@ function finDialog(v){if(!G)return;if(isWander())return budgetDialog();const me=
   modal(`<div class="modal-head"><h2>${cic('gold','sm')} 재무${town?` — ${esc(town.displayName)}`:''}</h2><button onclick="closeModal()">닫기</button></div><div class="cp-tabs fn-tabs">${tabs}</div>
     <div class="fn-cards">${card('🌾','농지 수익',`<b class="fn-p">+${finN(x.farm)}</b> 식량`,`한 해로 나누면 달마다 약 ${finN(x.hv/6)}`)}${card('🏪','시장 수익',`<b class="fn-p">+${finN(x.mk)}</b> 금전`,`집집마다 거둔 세금 +${finN(x.inc-x.mk)}`)}${card('⚔','병사 운용비',`<b class="fn-m">−${finN(x.armyG)}</b> 금전`,`군량 −${finN(x.armyF)} 식량`)}${card('📒','한 달에 남는 것',`${finSg(x.g)} 금전`,`식량 ${x.f<0?'−':'+'}${finN(x.f)}`)}</div>
     <div class="det-cols">${box('💰','금전',x.gold,x.inG,x.outG,x.gi,x.go,x.g)}${box('🌾','식량',x.food,x.inF,x.outF,x.fi,x.fo,x.f)}</div>
-    ${tips.length?`<div class="bud-tip">💡 ${tips.join('<br>💡 ')}</div>`:''}${x.T&&(king||v==='sum')?finTable(x.T):''}
+    ${tips.length?`<div class="bud-tip">💡 ${tips.join('<br>💡 ')}</div>`:''}${x.T&&v==='sum'?finTable(x.T):x.T&&king?(o=>`${M.length?finTable(x.T.filter(t=>M.includes(t.r))):''}${o.length?`<details class="fn-oth"><summary>태수가 맡은 고을 ${o.length}곳 보기</summary>${finTable(o)}</details>`:''}`)(x.T.filter(t=>!M.includes(t.r))):''}
     <p class="small muted">지금 그대로 「다음 달로」를 눌렀을 때의 셈입니다. 개간·징병·의뢰처럼 따로 쓰는 돈은 들어 있지 않습니다.${used>=1?` 이달 들어 창고에서 나간 금전은 ${finN(used)}입니다.`:used<=-1?` 이달 들어 창고에 들어온 금전은 ${finN(used)}입니다.`:''}</p>
     ${town&&pkRules(town)?`<div class="modal-btns"><button onclick="pkDialog(${town.id})">💰 금고 입출금</button></div>`:''}`,
   box=>{const s=box.querySelector('#fn-sel');if(s)s.onchange=()=>finDialog(s.value?+s.value:'sum');});}
-{const _bd=budgetDialog;budgetDialog=function(){return isWander()?_bd.apply(this,arguments):finDialog(isKing()?'sum':'nat');};}
+{const _bd=budgetDialog;budgetDialog=function(){return isWander()?_bd.apply(this,arguments):finDialog('nat');};}
 for(const b of document.querySelectorAll('.btn-fin'))b.onclick=()=>{if(G)finDialog(UI.screen==='region'&&R(UI.region)&&(isKing()||pkRules(R(UI.region)))?UI.region:null);};
 
 /* ==================== ③ F1: 전략 지도 ↔ 고을 ==================== */
-function f1Town(){const me=meOf(),s=MV.sel&&R(MV.sel),here=me&&me.location&&R(me.location);if(isWander())return here?here.id:null;if(s&&s.owner===G.player)return s.id;if(here&&here.owner===G.player)return here.id;const c=capOf(G.player);return c?c.id:null;}
+function f1Town(){const me=meOf(),s=MV.sel&&R(MV.sel),here=me&&me.location&&R(me.location);if(isWander())return here?here.id:null;if(s&&canManage(s.id))return s.id;if(here&&here.owner===G.player)return here.id;const c=capOf(G.player);return c?c.id:null;}
 addEventListener('keydown',e=>{if(e.key!=='F1'||e.ctrlKey||e.altKey||e.metaKey||!G||(UI.screen!=='strategy'&&UI.screen!=='region'))return;e.preventDefault();if(e.repeat||!$('modal').hidden||UI.mapPick||$('home-ask')||$('busy')&&!$('busy').hidden)return;
   if(UI.screen==='region'){MV.sel=UI.region;enterStrategy();sfx('click');}else{const id=f1Town();if(!id)return toast('들어갈 고을이 없습니다');UI.openRegion(id);sfx('click');}});

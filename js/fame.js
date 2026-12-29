@@ -256,7 +256,7 @@ function questListHTML(r){const qs=questsOf(r),me=meOf(),f=myFame(),whyA=questCh
 async function questGo(rid,i){const r=R(rid),q=questsOf(r)[i],Q=qInfo(q),me=meOf(),N=G.nations[G.player];const e=questCheck(rid,Q&&Q.calm);if(e){toast(e);return;}if(!q||q.done)return;
   const cp=$('cmd-pop');if(cp)cp.style.display='none';
   const reward=(k={pay:1,fame:1})=>{if(k.pay<1){q.gold=Math.round(q.gold*k.pay/10)*10;q.food=Math.round(q.food*k.pay/10)*10;}const fm=Math.max(1,Math.round(Q.fame*k.fame));q.done=true;addFame(me,fm,`${r.displayName} 주막 의뢰 「${Q.t}」을(를) 해냄`);gainExp(me,2);addMerit(me,1);
-    const store=r.owner===G.player?r:null;if(q.gold){if(store)store.gold=(store.gold||0)+q.gold;else N.gold+=q.gold;}if(q.food){if(store)store.food=(store.food||0)+q.food;else N.food+=q.food;}
+    const store=r.owner===G.player?r:null;if(q.gold)huntPay(r,G.player,q.gold);if(q.food){if(store)store.food=(store.food||0)+q.food;else N.food+=q.food;}
     if(Q.order)r.order=Math.min(100,r.order+Q.order);if(Q.loyalty)r.loyalty=Math.min(100,r.loyalty+Q.loyalty);
     return `「${Q.t}」을(를) 해냈다! 명성 +${fm}${q.gold?` · 사례금 ${q.gold}`:''}${q.food?` · 식량 ${q.food}`:''}`;};
   let msg='',ok=false;
@@ -273,7 +273,7 @@ async function questGo(rid,i){const r=R(rid),q=questsOf(r)[i],Q=qInfo(q),me=meOf
       q.food=(K.deer||0)*rint(50,70)+(K.rabbit||0)*rint(10,18)+(K.boar||0)*rint(80,110);q.gold=got*rint(3,6);
       const what=[K.deer?`사슴 ${K.deer}마리`:'',K.rabbit?`토끼 ${K.rabbit}마리`:'',K.boar?`멧돼지 ${K.boar}마리`:''].filter(Boolean).join(' · ')||'빈손';
       if(got/all>=.5){msg=reward()+` — ${what} (${got}/${all})`;ok=true;}
-      else{q.done=true;const store=r.owner===G.player?r:null;if(q.food){if(store)store.food=(store.food||0)+q.food;else N.food+=q.food;}if(q.gold){if(store)store.gold=(store.gold||0)+q.gold;else N.gold+=q.gold;}
+      else{q.done=true;const store=r.owner===G.player?r:null;if(q.food){if(store)store.food=(store.food||0)+q.food;else N.food+=q.food;}if(q.gold)huntPay(r,G.player,q.gold);
         if(got>0){addFame(me,1,`「${Q.t}」에서 ${got}마리를 잡음`);msg=`「${Q.t}」: ${what} (${got}/${all}) — 절반을 못 넘겨 이름은 조금만 났다 (명성 +1${q.food?`, 식량 ${q.food}`:''})`;}
         else{addFame(me,-1,`「${Q.t}」에서 빈손으로 돌아옴`);msg=`「${Q.t}」에서 한 마리도 못 잡았다… (명성 −1)`;}}
       if(fr.lost)msg+=` (병사 ${fmt(fr.lost)}명을 잃음)`;}
@@ -464,7 +464,7 @@ function wjobsHTML(r){const js=wjobsOf(r),me=meOf(),f=myFame(),whyA=wCheck(),why
     ${whyC||whyA?`<p class="small muted">${whyC||whyA}</p>`:''}<p class="small muted">의뢰는 달마다 바뀝니다. 상대 규모는 우리 무리 크기에 맞춰 나옵니다. 싸움 의뢰는 직접 싸우거나 자동으로 치를 수 있습니다.</p>`;}
 async function wjobGo(rid,i){const r=R(rid),j=wjobsOf(r)[i],J=WJOBS[j.k],me=meOf(),N=G.nations[G.player];const e=wCheck(J&&J.calm);if(e){toast(e);return;}if(!j||j.done)return;
   const cp=$('cmd-pop');if(cp)cp.style.display='none';
-  const pay=(mul=1,fk=1)=>{j.done=true;const fm=Math.max(1,Math.round(J.fame*fk));const g=Math.round(j.gold*mul),fd=Math.round(j.food*mul);N.gold+=g;N.food+=fd;addFame(me,fm,`${j.client}의 의뢰 「${J.t}」을(를) 해냄`);gainExp(me,2);if(J.order)r.order=Math.min(100,r.order+J.order);
+  const pay=(mul=1,fk=1)=>{j.done=true;const fm=Math.max(1,Math.round(J.fame*fk));const g=Math.round(j.gold*mul),fd=Math.round(j.food*mul);huntPay(r,G.player,g);N.food+=fd;addFame(me,fm,`${j.client}의 의뢰 「${J.t}」을(를) 해냄`);gainExp(me,2);if(J.order)r.order=Math.min(100,r.order+J.order);
     return `${j.client}의 「${J.t}」을(를) 해냈다! 명성 +${fm}${g?` · 금전 ${fmt(g)}`:''}${fd?` · 식량 ${fmt(fd)}`:''}`;};
   const fail=(t,fm=1)=>{j.done=true;addFame(me,-fm,`${j.client}의 의뢰 「${J.t}」을(를) 그르침`);return t+` (명성 −${fm})`;};
   let msg='',ok=false;const title=`${J.ic} ${J.t} — ${esc(j.client)}`,body=`<div class="q-banner"><span class="q-emoji" style="font-size:40px">${J.ic}</span><p>${J.desc(esc(j.client))}</p></div>`;

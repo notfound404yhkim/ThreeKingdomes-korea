@@ -31,12 +31,14 @@ function keepBest(o){let b=null,v=0;for(const id of o&&o.items||[]){const m=keep
 /* ---------- 장터 ---------- */
 function keepShop(r){if(!r.kshop||(G.turn||0)-(r.kshopT||0)>=3){const pool=Object.keys(KEEPS),a=[],n=(r.comm||0)>=60?3:2;while(a.length<n){const k=pick(pool);if(!a.includes(k))a.push(k);}r.kshop=a;r.kshopT=G.turn||0;}return r.kshop;}
 const goodsPrice=(r,p)=>Math.max(5,Math.round(p*((r.comm||0)>=70?.95:1)/5)*5);
+// 시장과 주막에서 물건을 사면 값의 1할이 세금으로 그 고을 금고에 들어간다
+function buyTax(r,p){const t=Math.round(p*.1);if(r&&t>0)r.gold=(r.gold||0)+t;return t;}
 function goodsPay(r,p){return at(r.id,()=>{const N=G.nations[G.player];if(N.gold+pkOf()<p)return lackMsg('gold');N.gold-=pkTake(p);return '';});}
 function goodsDone(m,after){toast(m+(after||''),3000);logMsg(m);resSfx({ok:true},'gift');refreshAll();renderPlace();}
 function goodsBuy(rid,k){const r=R(rid),me=meOf(),g=BAGS[k];if(!r||!me||!g)return;if(bagN(me,k)>=g.max)return toast(`${cJo(g.n,'은','는')} ${g.max}개까지 지닐 수 있습니다`);
-  const p=goodsPrice(r,g.p),e=goodsPay(r,p);if(e)return toast(e);bagOf(me)[k]=bagN(me,k)+1;goodsDone(`${r.displayName} 장터에서 ${g.i} ${cJo(g.n,'을','를')} 샀다 (금전 ${p}).`,` 가진 것 ${bagN(me,k)}개`);}
+  const p=goodsPrice(r,g.p),e=goodsPay(r,p);if(e)return toast(e);buyTax(r,p);bagOf(me)[k]=bagN(me,k)+1;goodsDone(`${r.displayName} 장터에서 ${g.i} ${cJo(g.n,'을','를')} 샀다 (금전 ${p}).`,` 가진 것 ${bagN(me,k)}개`);}
 function keepBuy(rid,id){const r=R(rid),me=meOf(),it=ITEMS[id];if(!r||!me||!keepShop(r).includes(id))return;if(itemsOf(me).length>=ITEM_HOLD)return toast(`이미 ${ITEM_HOLD}가지를 지니고 있습니다. 팔거나 선물하거나 보물고에 넣은 뒤 사세요`);
-  const p=goodsPrice(r,it.price),e=goodsPay(r,p);if(e)return toast(e);r.kshop=r.kshop.filter(x=>x!==id);me.items.push(id);goodsDone(`${r.displayName} 장터에서 ${it.icon} ${cJo(it.name,'을','를')} 샀다 (금전 ${p}).`,` 지니면 군대의 사기 +${keepMor(me,id)}`);}
+  const p=goodsPrice(r,it.price),e=goodsPay(r,p);if(e)return toast(e);buyTax(r,p);r.kshop=r.kshop.filter(x=>x!==id);me.items.push(id);goodsDone(`${r.displayName} 장터에서 ${it.icon} ${cJo(it.name,'을','를')} 샀다 (금전 ${p}).`,` 지니면 군대의 사기 +${keepMor(me,id)}`);}
 function goodsHTML(r){const me=meOf();if(!me)return '';const gold=G.nations[G.player].gold+pkOf(),full=itemsOf(me).length>=ITEM_HOLD,row=(i,n,own,d,p,fn,off)=>`<div class="wg gd"><span class="wg-i">${i}</span><span class="wg-t"><b>${n}</b>${own}<br><small class="muted">${d}</small></span><button class="small primary" onclick="${fn}" ${off||gold<p?'disabled':''}>${p} 금전</button></div>`;
   return `<p class="small muted">산 물건은 내가 지닙니다.</p><div class="wg-grid">${Object.entries(BAGS).map(([k,g])=>row(g.i,g.n,` <small class="muted">가진 것 ${bagN(me,k)}/${g.max}</small>`,g.d,goodsPrice(r,g.p),`goodsBuy(${r.id},'${k}')`,bagN(me,k)>=g.max)).join('')}</div>
     <h4 style="margin-top:10px">🍀 애장품 <span class="small muted">지니면 내가 나간 전투에서 우리 군 사기가 조금 오름 · ${3-((G.turn||0)-(keepShop(r),r.kshopT||0))}달 뒤 바뀜</span></h4>
@@ -78,15 +80,15 @@ function goodsMonthly(){const me=meOf(),foes={};for(const key in G.feuds||{}){if
   for(const o of turnOfficers()){if(o.status!=='active'||o.id===G.me)continue;const inc=coinPay(o);if(o.coin==null)o.coin=inc*rint(4,20);o.coin=Math.min(1500,o.coin+inc);
     const r=o.location&&R(o.location);if(!r||o.travel||o.marching||r.owner!==o.nation)continue;const near=me&&o.nation===G.player&&me.location===r.id;
     // 싸움터에 나갈 장수는 주먹밥을 챙긴다
-    if(o.role!=='책사'&&atW(o.nation)&&bagN(o,'rice')<3&&Math.random()<.3){const p=goodsPrice(r,BAGS.rice.p);if(o.coin>=p*2){o.coin-=p;bagOf(o).rice=bagN(o,'rice')+1;}}
+    if(o.role!=='책사'&&atW(o.nation)&&bagN(o,'rice')<3&&Math.random()<.3){const p=goodsPrice(r,BAGS.rice.p);if(o.coin>=p*2){o.coin-=p;buyTax(r,p);bagOf(o).rice=bagN(o,'rice')+1;}}
     // 마음에 드는 애장품 하나 · 살림이 넉넉하면 제 일에 맞는 보물도
     if(itemsOf(o).length<ITEM_HOLD&&!keepBest(o).id&&Math.random()<.02){const l=keepShop(r).filter(k=>o.coin>=goodsPrice(r,ITEMS[k].price)*1.3).sort((a,b)=>keepMor(o,b)-keepMor(o,a));
-      if(l.length){const k=l[0];o.coin-=goodsPrice(r,ITEMS[k].price);r.kshop=r.kshop.filter(x=>x!==k);o.items.push(k);if(near)logMsg(`${cJo(o.name,'이','가')} 장터에서 ${ITEMS[k].icon} ${cJo(ITEMS[k].name,'을','를')} 샀다.`);}}
+      if(l.length){const k=l[0];o.coin-=goodsPrice(r,ITEMS[k].price);buyTax(r,goodsPrice(r,ITEMS[k].price));r.kshop=r.kshop.filter(x=>x!==k);o.items.push(k);if(near)logMsg(`${cJo(o.name,'이','가')} 장터에서 ${ITEMS[k].icon} ${cJo(ITEMS[k].name,'을','를')} 샀다.`);}}
     else if(itemsOf(o).length<2&&o.coin>=350&&Math.random()<.025){const l=shopOf(r).filter(k=>!ITEMS[k].mor&&(!ITEMS[k].likes||ITEMS[k].likes===o.role)&&o.coin>=shopPrice(r,k));
-      if(l.length){const k=pick(l);o.coin-=shopPrice(r,k);r.shop=r.shop.filter(x=>x!==k);o.items.push(k);if(near)logMsg(`${cJo(o.name,'이','가')} 모아 둔 녹봉으로 ${ITEMS[k].icon} ${cJo(ITEMS[k].name,'을','를')} 샀다.`);}}
+      if(l.length){const k=pick(l);o.coin-=shopPrice(r,k);buyTax(r,shopPrice(r,k));r.shop=r.shop.filter(x=>x!==k);o.items.push(k);if(near)logMsg(`${cJo(o.name,'이','가')} 모아 둔 녹봉으로 ${ITEMS[k].icon} ${cJo(ITEMS[k].name,'을','를')} 샀다.`);}}
     // 원수가 있고 그럴 만한 성격이면 사약을 구해 두었다가, 같은 고을에서 만나면 쓴다
     const F=(foes[o.id]||[]).map(OFF).filter(x=>x&&x.status==='active');if(!F.length)continue;
-    if(!bagN(o,'poison')){const p=goodsPrice(r,BAGS.poison.p);if(['sly','ambit','cool'].includes(personaOf(o))&&o.coin>=p&&Math.random()<.04){o.coin-=p;bagOf(o).poison=1;}continue;}
+    if(!bagN(o,'poison')){const p=goodsPrice(r,BAGS.poison.p);if(['sly','ambit','cool'].includes(personaOf(o))&&o.coin>=p&&Math.random()<.04){o.coin-=p;buyTax(r,p);bagOf(o).poison=1;}continue;}
     const t=F.find(x=>x.location===o.location&&!x.travel&&!x.marching)||F.find(x=>x.nation===o.nation&&!x.travel&&!x.marching&&x.location);if(!t||Math.random()>(t.location===o.location?.25:.1))continue;// 다른 고을이면 술자리를 핑계로 찾아간다
     if(isMeAny(t.id))inSeatOfMe(t.id,()=>{G.pending=G.pending||[];if(!G.pending.some(e=>e.cup||e.assassin))G.pending.push({kind:'match',cup:true,a:o.id,real:true});});else poisonDo(o,t);}
   // 원한을 풀려고 술을 들고 오는 이도 있다

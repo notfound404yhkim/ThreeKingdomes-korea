@@ -1263,7 +1263,7 @@ function aiMoves(n,regs,offs,myReg){
 }
 // 출정: 약한 이웃을 노린다. 맞닿은 여러 고을에서 함께 모여 친다 (같은 목표의 행군은 합류)
 function aiAttack(n,N,regs,offs,dif){
-  const cands=[];const targets=new Set();
+  const cands=[];const targets=new Set(),cw=N.coWar&&N.coWar.until>=G.turn?N.coWar:null;/* 국무회의의 출병 결의 */
   for(const r of regs)for(const id of neighborsOf(r.id)){const t=R(id);if(t.owner!==n&&atWar(n,t.owner)&&!graceFrom(n,t.owner)&&!G.marches.some(m=>m.nation===n&&m.to===id))targets.add(id);}
   for(const id of targets){const t=R(id);
     const srcs=neighborsOf(id).map(R).filter(r=>r.owner===n&&troopsSum(r.troops)>=600&&offs().some(o=>o.location===r.id&&!o.king));
@@ -1272,8 +1272,8 @@ function aiAttack(n,N,regs,offs,dif){
     const theirs=regionStrength(t)+50;const ratio=mine/theirs;
     // 오래 싸우지 않으면 점점 대담해진다
     const bold=Math.min(.3,(N.idle||0)*.03);
-    const want=1.25/dif/(N.aggro)+(isHuman(t.owner)&&isKing()?0:.06)+omThreat(t)-tipOf(n,t)-bold-srcs.reduce((a,r)=>a+(r.governor?bentOf(OFF(r.governor)):0),0)/srcs.length*.12;/* 태수가 전쟁 위주면 대담하게, 내정 위주면 신중하게 */
-    if(ratio>want)cands.push({srcs,t,ratio,score:ratio+(t.nodeType==='왕도'?.3:0)+(isHuman(t.owner)&&isKing()?.15*dif:0)});}/* 내가 신하면 우리나라도 다른 나라와 똑같이 본다 */
+    const want=1.25/dif/(N.aggro)+(isHuman(t.owner)&&isKing()?0:.06)+omThreat(t)-tipOf(n,t)-bold-(cw&&t.owner===cw.t?.25:0)-srcs.reduce((a,r)=>a+(r.governor?bentOf(OFF(r.governor)):0),0)/srcs.length*.12;/* 태수가 전쟁 위주면 대담하게, 내정 위주면 신중하게 */
+    if(ratio>want)cands.push({srcs,t,ratio,score:ratio+(cw&&t.owner===cw.t?1:0)+(t.nodeType==='왕도'?.3:0)+(isHuman(t.owner)&&isKing()?.15*dif:0)});}/* 내가 신하면 우리나라도 다른 나라와 똑같이 본다 */
   cands.sort((a,b)=>b.score-a.score);
   let launched=0;
   // 땅이 너무 넓으면 다스리기 바빠 덜 나선다 (한 나라가 혼자 다 먹지 않게)

@@ -230,7 +230,7 @@ function buyItem(n,id,rid){const N=G.nations[n],it=ITEMS[id],r=R(rid);if(!it||!r
   const price=shopPrice(r,id);const mine=n===G.player&&meOf()&&!meOf().king;/* 내 소지품이 될 물건은 지닌 돈부터 */if(at(r.id,()=>N.gold)+(mine?pkOf():0)<price)return {ok:false,msg:at(r.id,()=>lackMsg('gold'))};// 그 고을 창고 금전으로
   const me=OFF(G.me),toSelf=n===G.player&&me&&!me.king;
   if(toSelf&&itemsOf(me).length>=ITEM_HOLD)return {ok:false,msg:`이미 ${ITEM_HOLD}가지를 지니고 있습니다. 보물고에 반납하거나 선물한 뒤 사세요`};
-  at(r.id,()=>{N.gold-=toSelf?pkTake(price):price;});r.shop=r.shop.filter(x=>x!==id);
+  at(r.id,()=>{N.gold-=toSelf?pkTake(price):price;});buyTax(r,price);r.shop=r.shop.filter(x=>x!==id);
   if(toSelf){me.items.push(id);return {ok:true,msg:`${r.displayName} 시장에서 ${it.icon} ${it.name}을(를) 샀다 (금전 ${price}). 내 소지품에 넣었다.`};}
   vaultOf(r).push(id);return {ok:true,msg:`${r.displayName} 시장에서 ${it.icon} ${cJo(it.name,'을','를')} 사서 ${r.displayName} 보물고에 넣었다 (금전 ${price}).`};}
 // 팔기: 시장은 산 값의 절반 남짓에 사 간다 (상업이 클수록, 그 고을 특산물이 아닐수록 더 쳐 준다)
@@ -242,9 +242,9 @@ function sellTreasure(n,id,rid){if(n===G.player&&!canVault(rid!=null?rid:(capOf(
   return {ok:true,msg:`${cap.displayName} 보물고의 ${it.icon} ${cJo(it.name,'을','를')} 시장에 팔았다 (금전 +${p}).`};}
 // 보물고끼리 옮기기
 function moveVault(id,from,to){if(!canVault(from))return NO_VAULT;const a=vaultOf(from),b=vaultOf(to),i=a.indexOf(id);if(i<0||!R(to))return {ok:false,msg:'옮길 수 없습니다'};a.splice(i,1);b.push(id);return {ok:true,msg:`${ITEMS[id].icon} ${cJo(ITEMS[id].name,'을','를')} ${R(from).displayName}에서 ${wRo(R(to).displayName)} 옮겼다.`};}
-// 지닌 물건 팔기: 그 사람이 있는 고을 시장에서 · 값은 그 고을 창고(방랑군은 무리 금전)로
+// 지닌 물건 팔기: 그 사람이 있는 고을 시장에서 · 값은 판 사람이 지닌다 (방랑군은 무리 금전)
 function sellOwn(oId,id,rid){const o=OFF(oId),r=R(rid),it=ITEMS[id];if(!o||!r||!it)return {ok:false,msg:'팔 수 없습니다'};const i=(o.items||[]).indexOf(id);if(i<0)return {ok:false,msg:'지니고 있지 않은 물건'};
-  if(o.location!==r.id)return {ok:false,msg:'그 고을에 가 있어야 팔 수 있습니다'};const n=o.nation,p=sellPrice(r,id);o.items.splice(i,1);at(r.id,()=>{G.nations[n].gold+=p;});soldToShop(r,id);
+  if(o.location!==r.id)return {ok:false,msg:'그 고을에 가 있어야 팔 수 있습니다'};const n=o.nation,p=sellPrice(r,id);o.items.splice(i,1);if(G.nations[n]&&G.nations[n].wander)G.nations[n].gold+=p;else o.pk=pkOf(o)+p;soldToShop(r,id);
   return {ok:true,msg:`${cJo(o.name,'이','가')} ${r.displayName} 시장에서 ${it.icon} ${cJo(it.name,'을','를')} 팔았다 (금전 +${p}).`};}
 // 하사: 왕이 보물고의 물건을 신하에게 내린다 — 충성이 크게 오른다
 function bestowItem(n,oId,id,rid,byId){if(byId!=null&&byId===G.me&&!canVault(rid!=null?rid:(capOf(n)||{}).id))return NO_VAULT;const o=OFF(oId),T=rid!=null?vaultOf(rid):treasury(n),it=ITEMS[id];const i=T.indexOf(id);const giver=byId!=null?OFF(byId):kingOf(n),gk=!giver||giver.king;

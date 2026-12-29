@@ -19,12 +19,13 @@ const HUB={
     {k:'grow',n:'육성',c:hlGrad,re:{test:s=>s===mnKey(`<h2>${acPl(acInfo(G.player))}</h2>`).key},go:()=>academyDialog()},
     {k:'kin',n:'관계·가문',sub:[
       {k:'rel',n:'인물 관계도',re:/^인물 관계도$/,go:()=>relationsDialog()},
-      {k:'fam',n:'가문·혼인',re:/^가문 ?혼인$/,go:()=>familyDialog()},
+      {k:'fam',n:'가문·혼인',re:/^가문 ?혼인$/,go:()=>familyDialog(1)},
       {k:'clan',n:'족보',re:/^가문과 족보$/,on:()=>{const m=meOf();return !!(m&&clMine());},go:()=>clanDialog()}]},
     {k:'vault',n:'보물고',re:/^보물고 ?소지품/,go:()=>treasureDialog()}],
   ask:[
     {k:'cn',n:()=>`군무 건의 ${cnMode(R(hlRid()))}`,re:/^군무 건의/,on:()=>{const r=R(hlRid());return !!r&&r.owner===G.player;},go:()=>counselDialog(hlRid())},
-    {k:'sup',n:'지원 요청',re:/물자 지원 요청$/,on:()=>canSupplyAsk(hlRid()),go:()=>supplyDialog(hlRid())}],
+    {k:'sup',n:'지원 요청',re:/물자 지원 요청$/,on:()=>canSupplyAsk(hlRid()),go:()=>supplyDialog(hlRid())},
+    {k:'cou',n:'국무회의',re:/^국무회의/,on:()=>!isWander(),no:()=>coNo(),go:()=>councilDialog()}],
   dev:[
     {k:'work',n:'토목 공사',re:/^토목 공사$/,go:()=>worksDialog()},
     {k:'fest',n:'고을 행사',re:/^(고을|지방) ?행사/,on:()=>evHostRole(hlRid())==='gov',go:()=>eventsDialog(hlRid())}],
@@ -57,6 +58,6 @@ const hlTrim=re=>{const box=$('modal-box');if(box&&box.querySelector('.hl-bar'))
 function courtBtns(r){const b=(fn,ic,nm,c)=>`<button onclick="${fn}"><span>${ic}</span>${nm}${c?`<em class="hl-n">${c}</em>`:''}</button>`,K=isKing(),w=isWander(),sup=canSupplyAsk(r.id);
   return [K&&r.id!==myRegionId()&&r.owner===G.player?b(`delegPolicyModal(${r.id})`,cic('policy'),'고을 방침'):isBoss()?b('orderBoard({rid:null})',cic('policy'),'임무 부여'):b('dutyDialog()',uic('cmOrder','cic'),'받은 명령'),
     b(`marchDialog(${r.id})`,cic('expedition'),'출정'),b(`transferDialog(${r.id})`,cic('transport'),'수송'),b('schemePick()',cic('scheme'),'계략'),
-    b('officersDialog()',cic('talent'),w?'인재':'인재 관리',hlGrad()),b(`counselDialog(${r.id})`,uic('advice','cic'),sup?'건의·지원':'군무 건의'),
+    b('officersDialog()',cic('talent'),w?'인재':'인재 관리',hlGrad()),b(`counselDialog(${r.id})`,uic('advice','cic'),w?'군무 건의':'건의·지원'),
     w?'':b(`HL.rid=${r.id};worksDialog()`,uic('cmRebuild','cic'),'고을 개발'),b('logDialog()',cic('report'),w?'보고':'보고·기록'),
     K&&!w?b('diploDialog()',cic('diplomacy'),'외교')+b(`eventsDialog(${r.id})`,evIc('court','cic'),'국가 행사'):''].join('');}

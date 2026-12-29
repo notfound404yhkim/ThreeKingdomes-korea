@@ -1,7 +1,7 @@
 /* ============================================================================
    손가락으로 하기 (휴대폰 · 태블릿)
    - 전투: 한 손가락으로 끌면 화면 이동, 두 손가락으로 벌리면 확대, 분대를 누르면 고르기,
-     고른 뒤 빈 곳·적을 누르면 이동·공격 (마우스의 오른쪽 클릭), 꾹 눌렀다 끌면 네모로 여러 분대
+     고른 뒤 빈 곳·적을 누르면 이동·공격 (마우스의 오른쪽 클릭), 고른 것이 없을 때 꾹 누르면 그쪽으로 화면 이동
    - 좁은 화면의 전투는 위에 얇은 띠, 아래에 갈피 단추(분대·명령·진형·장수·상세)만 두어 전장이 보이게 한다
    - 오른쪽 클릭·두 번 클릭이 있어야만 되던 일은 꾹 누르기·두 번 두드리기로도 된다
    ============================================================================ */
@@ -9,7 +9,7 @@ const TCH={tool:null,add:false,tab:'dep',held:false};
 const tchOn=()=>document.documentElement.classList.contains('touch');
 const tchPhone=()=>document.documentElement.classList.contains('phone');
 // 전투 판을 얇게 쓰는 화면: 휴대폰, 그리고 손가락으로 하는 태블릿
-const tchPb=()=>tchPhone()||tchOn()&&innerWidth<=1180;
+const tchPb=()=>tchPhone()||tchOn()&&innerWidth<=1420;
 const tchBuzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
 
 // ---------- 손가락을 쓰는 기기인지 ----------
@@ -48,7 +48,11 @@ const tchBuzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
     if(TCH.tool==='box'){box(id,p);return;}
     if(TCH.tool==='line'&&B.phase==='fight'&&B.sel.size){BI.rdrag={p0:s,w0:bWorld(s),p1:s,w1:bWorld(s)};g.mode='line';return;}
     if(B.phase==='deploy'&&!picking()){const {q}=own(s);if(q&&canPick(q)){g.own=true;return;}}
-    if(!B.watch&&!picking())g.hold=setTimeout(()=>{if(g&&g.id===id&&!g.mode)box(id,g.p);},420);};
+    /* 고른 병사가 없으면 꾹 누른 쪽으로 화면이 흘러간다. 고른 병사가 있으면 네모로 여럿 고르기 */const free=()=>!B.sel.size||!!(B.ctrl&&!B.ctrl.dead);if(!picking())g.hold=setTimeout(()=>{if(!g||g.id!==id||g.mode)return;if(B.watch||free())glide();else box(id,g.p);},B.watch||free()?240:420);};
+  // 꾹 누르기: 화면 가운데에서 누른 곳을 향해 화면이 움직인다 (전략 지도의 ◀▶를 누르고 있는 느낌). 누른 채 손가락을 옮기면 방향이 바뀐다
+  const glide=()=>{const me=g;g.mode='glide';tchBuzz(10);if(B.watch&&B.follow&&typeof watchStop==='function')watchStop();tchFree();let t0=performance.now(),run=0;const ar=glArrow();const step=t=>{if(g!==me||me.mode!=='glide'||!B||B.phase==='end'||B.duel){ar.hidden=true;return;}const dt=clampN((t-t0)/1000,.004,.05);t0=t;run+=dt;const r=wrap.getBoundingClientRect(),dx=me.p.x-r.left-r.width/2,dy=me.p.y-r.top-r.height/2,d=Math.hypot(dx,dy),dead=26;
+      if(d>dead){const V=battleView(),v=(300+Math.min(1,run*1.6)*520)*Math.min(1,(d-dead)/90)*dt*BV.dpr/V.s;B.cam.x+=dx/d*v;B.cam.y+=dy/d*v;tchFree();battleView();ar.hidden=false;ar.style.left=me.p.x-r.left+'px';ar.style.top=me.p.y-r.top+'px';ar.style.transform=`translate(-50%,-50%) rotate(${Math.atan2(dy,dx)}rad)`;}else ar.hidden=true;requestAnimationFrame(step);};requestAnimationFrame(step);};
+  const glArrow=()=>{let a=$('tch-glide');if(!a){a=document.createElement('div');a.id='tch-glide';a.innerHTML='<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="18"/><path d="M15 11l10 9-10 9"/></svg>';wrap.appendChild(a);}a.hidden=true;return a;};
   const move=e=>{if(e.pointerType==='mouse')return;e.stopPropagation();if(!F.has(e.pointerId)||!B)return;const p=pos(e);F.set(e.pointerId,p);
     if(pin&&F.size>=2){const [a,b]=[...F.values()],m=loc({x:(a.x+b.x)/2,y:(a.y+b.y)/2}),z=clampN(pin.z*Math.hypot(a.x-b.x,a.y-b.y)/pin.d,1,tchPb()?6:4);
       B.cam.z=z<1.03?1:z;tchFree();if(B.watch&&(B.follow||B.director)){B.followZ=B.cam.z;return;}
@@ -57,13 +61,13 @@ const tchBuzz=n=>{try{navigator.vibrate&&navigator.vibrate(n);}catch(e){}};
     if(!g.mode){if(Math.hypot(dx,dy)<9)return;clearTimeout(g.hold);if(B.duel)return;
       if(g.own){g.mode='drag';const {q}=own(loc(g.p0));if(q&&!B.sel.has(q)){B.sel=new Set([q]);selFix();}syn('pointerdown',g.id,g.p0);}
       else{g.mode='pan';g.p0=p;g.cx=B.cam.x;g.cy=B.cam.y;if(B.watch&&B.follow&&typeof watchStop==='function')watchStop();}return;}
-    if(g.mode==='pan'){tchFree();const V=BV.V||battleView();B.cam.x=g.cx-(p.x-g.p0.x)*BV.dpr/V.s;B.cam.y=g.cy-(p.y-g.p0.y)*BV.dpr/V.s;return;}
+    if(g.mode==='glide')return;if(g.mode==='pan'){tchFree();const V=BV.V||battleView();B.cam.x=g.cx-(p.x-g.p0.x)*BV.dpr/V.s;B.cam.y=g.cy-(p.y-g.p0.y)*BV.dpr/V.s;return;}
     syn('pointermove',e.pointerId,p);};
   const up=e=>{if(e.pointerType==='mouse')return;e.stopPropagation();if(!F.has(e.pointerId))return;F.delete(e.pointerId);
     if(pin){if(F.size<2)pin=null;g=null;return;}if(!B||!g||g.id!==e.pointerId){g=null;return;}
     const G0=g;g=null;clearTimeout(G0.hold);if(e.type==='pointercancel'&&G0.mode!=='drag'){BI.box=null;BI.rdrag=null;return;}
     if(!G0.mode){tap(e.pointerId,G0.p0);tchTools();return;}
-    if(G0.mode==='pan')return;
+    if(G0.mode==='pan'||G0.mode==='glide')return;
     if(G0.mode==='box'&&BI.box&&!boxBig(BI.box)){BI.box=null;return;}
     syn('pointerup',e.pointerId,G0.p);if(G0.mode==='box'||G0.mode==='line')TCH.tool=null;tchTools();};
   wrap.addEventListener('pointerdown',down,true);wrap.addEventListener('pointermove',move,true);wrap.addEventListener('pointerup',up,true);wrap.addEventListener('pointercancel',up,true);
@@ -117,7 +121,7 @@ function tchHud(){const bt=$('battle');document.documentElement.classList.toggle
 function tchSpeed(v){let n=0;while(B&&B.speed!==v&&n++<8){const b=$(B.speed<v?'bt-fast':'bt-slow'),was=B.speed;if(b)b.click();if(!B||B.speed===was)break;}}
 {const _ht=UI.battleHudTick;UI.battleHudTick=function(force){if(TCH.held&&!force)return;const r=_ht.apply(this,arguments);tchHud();tchTools();return r;};}
 {const _bs=UI.battleSel;UI.battleSel=function(){const r=_bs.apply(this,arguments);if(B&&tchPb()&&B.info&&B.info.sq&&B.info.sq.side===B.player)UI.battleInfo(null);/* 우리 분대 정보는 「상세」에서 */
-  if(tchOn()&&B){const h=$('bt-sel').querySelector(':scope>span.muted');if(h)h.textContent='분대를 누르면 고르고, 빈 곳·적을 누르면 이동·공격합니다. 꾹 눌렀다 끌면 네모로 여럿을 고릅니다.';}tchTools();return r;};}
+  if(tchOn()&&B){const h=$('bt-sel').querySelector(':scope>span.muted');if(h)h.textContent='분대를 누르면 고르고, 빈 곳·적을 누르면 이동·공격합니다. 빈 곳을 꾹 누르면 그쪽으로 화면이 움직입니다.';}tchTools();return r;};}
 {const _bh=UI.battleHud;UI.battleHud=function(){const r=_bh.apply(this,arguments);if(tchOn()&&B&&B.phase==='deploy'){const h=$('bt-deploy').querySelector(':scope>span.muted');if(h)h.innerHTML='분대를 <b>끌면</b> 옮겨집니다 · 분대를 누르고 빈 곳을 누르면 그리로 · 빈 곳을 끌면 화면 이동 · <b>두 손가락</b>으로 확대·축소';const b=$('bt-go');if(b)b.textContent='전투 시작';}tchHud();tchTools();return r;};}
 {const _vp=viewPad;viewPad=function(){if(!B||!tchPb())return _vp.apply(this,arguments);if(B.duel)return innerHeight>innerWidth?{t:260,l:0,r:0,b:260}:{t:130,l:0,r:0,b:130};const p=$('pb-tabs'),c=BV.cv.getBoundingClientRect(),r=p&&!p.hidden?p.getBoundingClientRect():null;return {t:52,l:0,r:0,b:r&&r.height?Math.max(0,c.bottom-r.top+10):120};};}
 {const _at=addText;addText=function(x,y,s,...a){return _at.call(this,x,y,tchOn()&&typeof s==='string'?tchWord(s):s,...a);};}
@@ -128,8 +132,8 @@ function tchWord(s){return s.replace(/\s*\((?:Esc·)?오른쪽 클릭(?:\/Esc)? 
 {const _hp=UI.battleHelp;UI.battleHelp=()=>{if(!tchOn())return _hp();const el=$('bt-help');if(!el)return;if(!el.hidden){el.hidden=true;return;}
   const row=(k,d)=>`<tr><td><kbd>${k}</kbd></td><td>${d}</td></tr>`;
   el.innerHTML=`<h3>⚔ 전장 조작법 <button class="small" onclick="$('bt-help').hidden=true">닫기</button></h3><div class="bh-cols">
-    <table><caption>화면</caption>${row('한 손가락 끌기','화면 이동')+row('두 손가락','벌리면 확대, 오므리면 축소')+row('작은 지도','누른 곳으로 화면 이동')+row('⋯','퇴각 · 자동 지휘 · 관전 · 날씨와 군량')}</table>
-    <table><caption>분대</caption>${row('분대 누르기','고르기 (두 번 누르면 같은 병과 모두)')+row('빈 곳 누르기','고른 분대가 그리로 이동')+row('적 누르기','고른 분대가 그 적을 공격')+row('꾹 눌렀다 끌기','네모 안의 분대를 모두 고르기')+row('＋ 더하기','켜 두면 누르는 분대를 차례로 더한다')+row('╱ 줄 서기','그은 줄을 따라 나란히 선다')+row('✕ 풀기','고른 것·조종·겨누던 것을 그만둔다')}</table>
+    <table><caption>화면</caption>${row('한 손가락 끌기','화면 이동')+row('꾹 누르고 있기','고른 병사가 없을 때, 누른 쪽으로 화면이 계속 움직인다')+row('두 손가락','벌리면 확대, 오므리면 축소')+row('작은 지도','누른 곳으로 화면 이동')+row('⋯','퇴각 · 자동 지휘 · 관전 · 날씨와 군량')}</table>
+    <table><caption>분대</caption>${row('분대 누르기','고르기 (두 번 누르면 같은 병과 모두)')+row('빈 곳 누르기','고른 분대가 그리로 이동')+row('적 누르기','고른 분대가 그 적을 공격')+row('▭ 네모','네모 안의 분대를 모두 고르기 (분대를 고른 뒤에는 꾹 눌렀다 끌어도 된다)')+row('＋ 더하기','켜 두면 누르는 분대를 차례로 더한다')+row('╱ 줄 서기','그은 줄을 따라 나란히 선다')+row('✕ 풀기','고른 것·조종·겨누던 것을 그만둔다')}</table>
     <table><caption>장수</caption>${row('장수 두 번 누르기','그 장수를 직접 조종')+row('「장수」의 얼굴','직접 조종')+row('특기 그림','그 특기 쓰기')}</table></div>`;el.hidden=false;};}
 
 // ---------- 오른쪽 클릭 → 꾹 누르기, 두 번 클릭 → 두 번 두드리기 (아이폰은 스스로 만들어 주지 않는다) ----------

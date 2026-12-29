@@ -11,12 +11,12 @@ const UI={screen:'title',sound:true,dirtyLog:true,dirtySide:true,opt:{scenario:'
 // 화면에 글자가 들어갈 때마다(대화상자·기록·알림·옆 패널 …) 자동으로 고친다.
 const JOSA=[['이(가)','이','가'],['가(이)','이','가'],['을(를)','을','를'],['를(을)','을','를'],['은(는)','은','는'],['는(은)','은','는'],['과(와)','과','와'],['와(과)','과','와'],['이나(나)','이나','나'],['아(야)','아','야'],['이라는(라는)','이라는','라는'],['(이)라는','이라는','라는'],['(이)라고','이라고','라고'],['(이)다','이다','다'],['(으)로','으로','로'],['으로(로)','으로','로']];
 const DIGIT_FINAL={0:1,1:8,2:0,3:16,4:0,5:0,6:1,7:8,8:8,9:0};// 영·일·이·삼·사·오·육·칠·팔·구의 받침 (8=ㄹ)
-function finalOf(ch){const c=ch.charCodeAt(0);if(c>=0xAC00&&c<=0xD7A3)return (c-0xAC00)%28;if(/[0-9]/.test(ch))return DIGIT_FINAL[ch];return -1;}
-const JOSA_RE=new RegExp('([가-힣0-9])('+JOSA.map(j=>j[0].replace(/[()]/g,'\\$&')).join('|')+')','g');
+function finalOf(ch){const c=ch.charCodeAt(0);if(c>=0xAC00&&c<=0xD7A3)return (c-0xAC00)%28;if(/[0-9]/.test(ch[0]))return DIGIT_FINAL[ch[0]];return -1;}
+const JOSA_RE=new RegExp('([가-힣0-9][)」』”]?)('+JOSA.map(j=>j[0].replace(/[()]/g,'\\$&')).join('|')+')','g');
 function fixJosa(s){if(!s||s.indexOf('(')<0)return s;return s.replace(JOSA_RE,(m,ch,jo)=>{const j=JOSA.find(x=>x[0]===jo);const f=finalOf(ch);if(f<0)return m;
   const has=j[1]==='으로'?f!==0&&f!==8:f!==0;return ch+(has?j[1]:j[2]);});}
 // 이름이 고리(링크)로 감싸여 조사만 따로 떨어진 글: 바로 앞 형제의 마지막 글자를 본다
-function fixLead(n,v){const p=n.previousSibling;if(!p||v.indexOf('(')<0||v.indexOf('(')>3)return fixJosa(v);const c=(p.textContent||'').slice(-1);return c?fixJosa(c+v).slice(1):fixJosa(v);}
+function fixLead(n,v){const p=n.previousSibling;if(!p||v.indexOf('(')<0||v.indexOf('(')>3)return fixJosa(v);const c=(p.textContent||'').slice(-2);return c?fixJosa(c+v).slice(c.length):fixJosa(v);}
 function fixJosaIn(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){const v=n.nodeValue;if(v.indexOf('(')<0)continue;const f=fixLead(n,v);if(f!==v)n.nodeValue=f;}
   if(root.querySelectorAll){fixTitle(root);root.querySelectorAll('[title],[placeholder]').forEach(fixTitle);}}
 function fixTitle(e){for(const a of ['title','placeholder']){const t=e.getAttribute&&e.getAttribute(a);if(t&&t.indexOf('(')>=0){const f=fixJosa(t);if(f!==t)e.setAttribute(a,f);}}}
@@ -377,7 +377,7 @@ function resHTML(local){
   return `<div class="res"><small>${yrT(G.year)}년 ${G.month}월 · ${MONTH_SEASON(G.month)}${apN}</small><b title="이번 달 내가 쓸 수 있는 행동력입니다 (● 남음 · ○ 씀). 인재들은 저마다 행동력이 따로 있습니다">내 행동력 <span class="ap-num">${ap}/${apm}</span> <span class="ap-dots">${'●'.repeat(ap)}${'○'.repeat(Math.max(0,apm-ap))}</span>${apOthersTag()}</b></div>
    <div class="res ico clickable${lvCls(bd.lvG)}"${BT}><i class="ri gold">${cic('gold')}</i><div><small>나라 금전<span class="rx2"> (매달 ${bd.netG<0?'−':'+'}${fmt(Math.abs(Math.round(bd.netG)))})</span></small><b>${fmt(N.gold)}${lvMark(bd.lvG)}</b></div></div>
    <div class="res ico clickable${lvCls(bd.lvF)}"${BT}><i class="ri food">${cic('food')}</i><div><small>나라 식량<span class="rx2"> (${bd.monF>=99?'매달 늘어남':'약 '+bd.monF.toFixed(1)+'달 치'})</span></small><b>${fmt(N.food)}${lvMark(bd.lvF)}</b></div></div>
-   <div class="res ico"><i class="ri troop">⚔</i><div><small>병력</small><b>${fmt(nationTroops(G.player))}</b></div></div><div class="res ico t2"><i class="ri silk">🧵</i><div><small>비단</small><b>${fmt(N.silk||0)}</b></div></div>
+   <div class="res ico"><i class="ri troop">⚔</i><div><small>병력</small><b>${fmt(nationTroops(G.player))}</b></div></div>${meOf()?`<div class="res ico" title="내가 몸에 지닌 금전입니다. 의뢰 사례금과 물건을 판 돈이 여기로 들어옵니다"><i class="ri gold">${cic('gold')}</i><div><small>내가 지닌 돈</small><b>${fmt(pkOf())}</b></div></div>`:''}<div class="res ico t2"><i class="ri silk">🧵</i><div><small>비단</small><b>${fmt(N.silk||0)}</b></div></div>
    <div class="res ico t2"><i class="ri land">${cic('townStatus')}</i><div><small>고을</small><b>${regionsOf(G.player).length}</b></div></div>
    <div class="res ico t2"><i class="ri men">${cic('talent')}</i><div><small>인물</small><b>${officersOf(G.player).length}</b></div></div>${fameResHTML()}`;
 }
@@ -456,7 +456,7 @@ function renderSide(){
       if(gvO&&govDom>1)h+=`<div class="small" style="margin-top:2px">태수 <b>${esc(gvO.name)}</b>${rankOf(gvO)?' · '+rankOf(gvO).name:''}${govDom>1?' · 관할 '+govDom+'곳':''}</div>`;
       h+=`<div class="small" style="margin-top:4px">${here?`<b style="color:#ffe9a8">★ ${id===myRegionId()?'현재 거점':'내 관할'} · ${ruleDomain().has(id)?'직접 통치':gov?(gov.king?'왕 ':'태수 ')+esc(gov.name)+' 휘하':'체류 중'}</b>`:`고을 방침: ${r.policy==='manual'?'맡기지 않음':POLICIES[r.policy||'balance']}`}</div>`;
       {const tt=th.filter(m=>m.to===id);if(tt.length)h+=`<div class="intel" style="border-color:#e0634e"><b class="red">⚠ 적군 ${fmt(tt.reduce((a,m)=>a+troopsSum(m.troops),0))}명이 이 고을을 노립니다</b> <span class="small muted">(${tt[0].delay>0?tt[0].delay+'달 뒤':'이번 달 말'})</span>${reinforceSrc(id).length?`<div class="btnrow">${aidBtnHTML(id)}</div>`:""}</div>`;}
-      h+=`<div class="btnrow"><button class="primary" onclick="UI.openRegion(${id})">${uic('governmentOffice')} ${here?'내정':'도시 보기'}</button>${canCommand(id)?`<button onclick="marchDialog(${id})">${uic('cmMarch')} 출정</button><button onclick="transferDialog(${id})">${uic('cmMove')} 수송</button>`:''}${!here?`<button onclick="goThere(${id})">이곳으로 가기</button>`:''}${id===myRegionId()&&(isKing()||ruleDomain().size)?`<button onclick="orderBoard({rid:${id}})" title="인재에게 상시 임무 또는 특별 임무를 부여합니다">📋 임무 부여</button>`:isKing()&&id!==myRegionId()?`<button onclick="delegPolicyModal(${id})" title="태수가 일을 맡기는 기준을 바꿉니다">🏯 고을 방침 <small>${polIc(r)}</small></button>`:''}</div>`;}
+      h+=`<div class="btnrow">${here?`<button class="primary" onclick="UI._care=${id};UI.openRegion(${id})">${uic('governmentOffice')} 내정</button>`:''}${canCommand(id)?`<button onclick="marchDialog(${id})">${uic('cmMarch')} 출정</button><button onclick="transferDialog(${id})">${uic('cmMove')} 수송</button>`:''}${!here?`<button onclick="goThere(${id})">이곳으로 가기</button>`:''}${id===myRegionId()&&(isKing()||ruleDomain().size)?`<button onclick="orderBoard({rid:${id}})" title="인재에게 상시 임무 또는 특별 임무를 부여합니다">📋 임무 부여</button>`:isKing()&&id!==myRegionId()?`<button onclick="delegPolicyModal(${id})" title="태수가 일을 맡기는 기준을 바꿉니다">🏯 고을 방침 <small>${polIc(r)}</small></button>`:''}</div>`;}
     else{
       const src=marchSources(id);
       if(src.length)h+=`<div class="btnrow">${src.slice(0,3).map(x=>`<button onclick="marchDialog(${x.r.id},${id})">${esc(x.r.displayName)}에서${x.rt.hops?` (${x.rt.hops}달)`:''}</button>`).join('')}<button class="primary" onclick="pickMarchSource(${id})">🗺 출발할 고을을 지도에서 고르기</button></div>`;
@@ -1424,11 +1424,13 @@ function growAct(oId,spec){const [k,arg,rid0]=spec.split(':');const rid=rid0!=nu
 // 시장의 보물 가게: 고을 특산물(★)이 싸게 나오고 석 달마다 물건이 바뀐다
 // 시장의 물건은 「물건 사고팔기」 한 칸에 모으고 안에서 분류로만 나눈다 (보물 · 장터 물품 · 안채 선물 · 내 물건 팔기)
 const SHOP_TABS=[['gem','💎 보물',r=>gemShopHTML(r)],['bag','🎒 장터 물품',r=>goodsHTML(r)],['silk','🧵 비단',r=>silkShopHTML(r)],['gift','🎀 안채 선물',r=>wgiftShopHTML(r)],['sell','💰 내 물건 팔기',r=>sellOwnHTML(r)]];
+// 어디서든 「내 물건 팔기」로 바로 간다
+function sellGo(){const me=meOf();if(!me||!me.location)return;UI.shopTab='sell';closeModal();cmdPopClose();UI._popUse=null;pickBack('shop','🛒 물건 사고팔기');}
 function silkShopHTML(r){if(isWander()||r.owner!==G.player)return '';const rt=grainRates(r),left=grainLeft(r),have=G.nations[G.player].silk||0;return `<p class="small muted">비단은 하사품과 녹봉, 진휼과 외교 예물로 쓰입니다. 고을 창고의 금전으로 사고팔며, 곡물 거래와 이달 한도를 함께 씁니다 (남은 한도 ${fmt(left)}금).</p>
     <div class="grain-rate"><span>🧵 1필 사기 <b>${fmt(Math.round(rt.silkBuy))}</b>금</span><span>🧵 1필 팔기 <b>${fmt(Math.round(rt.silkSell))}</b>금</span><span class="small muted">가진 비단 ${fmt(have)}필 · 창고 금전 ${fmt(r.gold||0)}</span></div>
     <div class="grain-row"><b>비단</b><input id="gr-silk" type="number" min="1" step="1" value="5" style="width:60px">필 <button class="primary" onclick="grainDo('silkBuy')" ${left<=0||(r.gold||0)<rt.silkBuy?'disabled':''}>사기</button><button onclick="grainDo('silkSell')" ${left<=0||!(have>0)?'disabled':''}>팔기</button></div>`;}
 function shopTab(k){UI.shopTab=k;renderPlace();sfx('click');}
-function shopHTML(r){const L=SHOP_TABS.map(([k,n,f])=>[k,n,f(r)]).filter(x=>x[2]),on=L.find(x=>x[0]===UI.shopTab)||L[0];return `<div class="cmd"><h4>🛒 물건 사고팔기 <span class="small muted">보물 · 장터 물품 · 비단 · 안채 선물 · 금전 ${fmt(Math.round(G.nations[G.player].gold))}${pkOf()?` · 지닌 돈 ${fmt(pkOf())}`:''}</span></h4><div class="cp-tabs">${L.map(x=>`<button class="${x===on?'on':''}" onclick="shopTab('${x[0]}')">${x[1]}</button>`).join('')}</div>${on[2]}</div>`;}
+function shopHTML(r){const L=SHOP_TABS.map(([k,n,f])=>[k,n,f(r)]).filter(x=>x[2]),on=L.find(x=>x[0]===UI.shopTab)||L[0];return `<div class="cmd"><h4>🛒 물건 사고팔기 <span class="small muted">보물 · 장터 물품 · 비단 · 안채 선물 · 금전 ${fmt(Math.round(G.nations[G.player].gold))}${pkOf()?` · 지닌 돈 ${fmt(pkOf())}`:''}</span></h4><div class="cp-tabs">${L.map(x=>`<button class="${x===on?'on':''}" onclick="shopTab('${x[0]}')">${x[1]}</button>`).join('')}</div>${on[2]}${on[0]==='sell'||on[0]==='silk'?'':'<p class="small muted">물건값의 1할은 세금으로 이 고을 금고에 들어갑니다.</p>'}</div>`;}
 function gemShopHTML(r){const N=G.nations[G.player],me=meOf(),king=isKing();const l=shopOf(r),sp=shopSpecials(r);const left=3-((G.turn||0)-(r.shopTurn||0));
   const full=!king&&me&&itemsOf(me).length>=ITEM_HOLD;
   return `<p class="small muted">${esc(r.economy)} 고을 · ${left}달 뒤 물건이 바뀝니다. ★ = 이 고을 특산물 (15% 싸다). ${king?'산 물건은 나라 보물고에 들어가 신하에게 하사할 수 있습니다.':(typeof isWander==='function'&&isWander()?'산 물건은 내 소지품이 됩니다. 지니면 능력치가 오르고, 동료에게 선물하거나 계략의 꼬드기기에 쓸 수 있습니다.':'산 물건은 내 소지품이 됩니다. 지니거나, 다른 인물에게 선물하거나, 보물고에 반납할 수 있습니다.')}</p>
@@ -1437,8 +1439,8 @@ function gemShopHTML(r){const N=G.nations[G.player],me=meOf(),king=isKing();cons
     <p class="small muted">특산 — ${esc(sp.map(id=>ITEMS[id].name).join(', ')||'없음')}</p>`;}
 // 시장에서 내 물건 팔기 (지닌 물건만 · 보물고 물건은 보물고 창에서)
 function sellOwnHTML(r){const me=meOf();if(!me||me.location!==r.id)return '';const its=itemsOf(me);
-  return `${its.length?its.map(id=>`<div class="line" style="margin:4px 0;flex-wrap:wrap;gap:6px">${itemTag(id)}<button class="small" onclick="shopSell('${id}')">${sellPrice(r,id)} 금전에 팔기</button></div>`).join(''):'<p class="small muted">지닌 물건이 없습니다.</p>'}
-    <p class="small muted">산 값의 절반쯤 받습니다. 값은 ${esc(r.displayName)} 창고로 들어갑니다.${isKing()?' 보물고 물건은 보물고 창에서 팝니다.':''}</p>`;}
+  return `${gameHTML(r)}<h4 class="so-h">💎 지닌 보물</h4>${its.length?its.map(id=>`<div class="line" style="margin:4px 0;flex-wrap:wrap;gap:6px">${itemTag(id)}<button class="small" onclick="shopSell('${id}')">${sellPrice(r,id)} 금전에 팔기</button></div>`).join(''):'<p class="small muted">지닌 보물이 없습니다.</p>'}
+    <p class="small muted">산 값의 절반쯤 받습니다. 값은 ${isWander()?'무리의 금전이':'내가 지닌 돈이'} 됩니다.${!gameN(me)?' 사냥이나 낚시로 얻은 것도 이곳에서 팝니다.':''}${isKing()?' 보물고 물건은 보물고 창에서 팝니다.':''}</p>`;}
 // 브라우저 확인창(confirm)은 배포한 곳에서 막히므로 게임 안의 창으로 묻는다
 const sureAsk=(title,body,yes)=>typeof yes==='function'?/* 할 일을 함께 넘기면 (임무 부여 창): 그대로 하고, 그만두면 그 창으로 돌아간다 */sureAsk(title,body,'그렇게 한다').then(v=>v?yes():orderBoard()):ask(title,`<p>${body}</p>`,[{label:'그만두기',value:false},{label:yes,value:true,cls:'primary'}]);
 async function shopSell(id){const me=meOf(),it=ITEMS[id],r=R(me.location);if(!await sureAsk('💰 물건 팔기',`${cJo(it.name,'을','를')} 금전 ${sellPrice(r,id)}에 파시겠습니까?`,'팔기'))return;const res=sellOwn(me.id,id,r.id);toast(res.msg,3000);resSfx(res,'gift');if(res.ok)logMsg(res.msg);refreshAll();renderPlace();}
@@ -2061,7 +2063,7 @@ function infilHTML(id){if(!G||R(id).owner===G.player)return '';const inf=infilOf
       <div class="small muted" style="margin-top:4px">🏘 고을에 손쓰기</div><div class="infil-acts">${Object.entries(INFIL_ACTS).filter(([k])=>k!=='discord').map(([k,a])=>`<button class="small" ${N.ap<=0?'disabled':''} title="${a.desc}" onclick="infilDo('${k}')">${a.icon} ${a.name}</button>`).join('')}</div>
       ${(()=>{const ps=infilPeople(r);return `<div class="small muted" style="margin-top:6px">👤 성안의 인물 ${ps.length}명 — 몰래 만나 이간·꼬드기기·암살</div>${ps.length?`<div class="infil-people">${ps.map(o=>`<div class="ip-row"><span class="ip-who">${portraitHTML(o,30)}<span><b>${esc(o.name)}</b>${o.king?' <span class="tag">왕</span>':o.id===r.governor?' <span class="tag">태수</span>':''}<br><small class="muted">${o.role} · 무${ST(o,'war')} · 충성 ${Math.round(o.loyalty)}${o.traitorTo===G.player?' · <b style="color:#9fd68a">내통 중</b>':''}</small></span></span><span class="ip-acts">${Object.entries(INFIL_MEET).map(([k,a])=>{const c=infilMeetChance(k,o),no=k==='sway'&&(o.king||o.traitorTo===G.player&&o.id===r.governor);return `<button class="small${k==='kill'?' danger':''}" ${N.ap<=0||no?'disabled':''} title="${a.desc}" onclick="infilMeetDo('${k}',${o.id})">${a.icon} ${a.name}${k==='discord'?'':` ${Math.round(c*100)}%`}</button>`;}).join('')}</span></div>`).join('')}</div>`:'<div class="small muted">만날 만한 인물이 없다.</div>'}`;})()}
       ${typeof infilCapHTML==='function'?infilCapHTML(r):''}<div class="infil-acts" style="margin-top:6px"><button class="small" onclick="infilDo('leave')">🚪 빠져나오기</button></div>
-      <div class="small muted">일할수록 발각 위험이 오릅니다. 달이 바뀌면 빠져나옵니다.</div></div>`;}
+      <div class="small muted">빠져나올 때까지 이곳에 머뭅니다. 일할수록 발각 위험이 오르고, 달이 바뀌면 조금 가라앉습니다.</div></div>`;}
   const can=infilTargets().includes(id),p=can?infilPlan(r):null;
   return `<div class="intel infil infil-mini"><b>🕵 잠입 · 계략</b>${p?` <span class="small muted">치안 <b>${p.order}</b> (${p.word})</span>`:''}<button class="small primary" onclick="infilMenu(${id})">🕵 잠입·계략 고르기 ▸</button></div>`;}
 /* 잠입·계략 고르기 창: 몰래 숨어들기 · 쳐부수고 들어가기 · 사람을 보내는 계략 */

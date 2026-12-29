@@ -103,4 +103,8 @@ fishHTML=function(r){const me=meOf();if(!me||me.location!==r.id||!(hasPort(r)||i
   return `<div class="cmd"><h4>🎣 ${isSea(r)?'바다':'강'}낚시 <span class="small muted">행동력 1</span></h4><p class="small">터를 고르면 물가로 나가 직접 찌를 던집니다. 터마다 사는 고기가 다르고, 낌새는 달마다 바뀝니다.</p>${w?`<p class="small lack-note">${esc(w)}</p>`:''}
     <div class="cp-tabs">${Object.entries(BAITS).map(([k,b])=>`<button class="${k===bk?'on':''}" onclick="baitPick('${k}')" title="${b.d}">미끼 · ${b.n}${b.c?` (${b.c}금)`:''}</button>`).join('')}</div>
     ${Object.entries(spotsOf(r)).map(([k,s])=>{const c=BAITS[bk].c+(s.c||0);return `<div class="opi-row wild-s"><span><b>${s.ic} ${s.n}</b> <small class="muted">${s.d}</small><br><small>👀 ${spotSign(r,k)[0]}</small></span><span><button class="small primary" onclick="fishGo(${r.id},'${k}')" ${w||g<c?'disabled':''}>나간다${c?` · ${c}금`:''}</button></span></div>`;}).join('')}
-    ${B?`<p class="small muted">🏅 낚시 기록 · ${GAME[B.k].n} ${B.cm}cm</p>`:''}${gameN(me)?`<div class="line"><button class="small" onclick="huntGo('sell')">🧺 잡은 것 ${gameN(me)}개 팔러 가기</button></div>`:''}</div>`;};
+    ${B?`<p class="small muted">🏅 낚시 기록 · ${GAME[B.k].n} ${B.cm}cm</p>`:''}${gameN(me)?`<div class="line"><button class="small" onclick="sellGo()">🧺 잡은 것 ${gameN(me)}개 팔러 가기</button></div>`:''}</div>`;};
+
+// 인물 창의 소지품에 잡은 것도 보인다
+DET_BAG.push((o,mine)=>gameN(o)?`<div class="bagrow"><span>🧺 <b>사냥·낚시로 얻은 것</b> ${Object.entries(gameOf(o)).filter(([k])=>GAME[k]).map(([k,n])=>`<span class="tag">${GAME[k].ic} ${GAME[k].n} ${n}</span>`).join(' ')}</span>${mine&&o.location&&!o.travel&&!o.marching?'<button class="small" onclick="sellGo()">시장에서 팔기</button>':''}</div>`:'');
+{const _od=officerDetail;officerDetail=function(id){const r=_od.apply(this,arguments),o=OFF(id),its=$('modal-box')&&$('modal-box').querySelector('.det-items');if(its&&o&&gameN(o))its.insertAdjacentHTML('beforeend',` <span class="small">🧺 사냥·낚시로 얻은 것 ${gameN(o)}개</span>`);return r;};}

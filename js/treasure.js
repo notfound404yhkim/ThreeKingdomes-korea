@@ -29,7 +29,8 @@ const survPts=(o,key,apN)=>{const ex=key==='explore',st=ST(o,ex?'int':'war');ret
 // 지닌 돈(o.pk, finance.js): 내가 쓰는 돈은 여기서 먼저 나간다. mine===0 이면 남이 내는 돈
 const pkOf=o=>{o=o||meOf();return Math.max(0,Math.floor(o&&o.pk||0));};
 function pkTake(v,o){o=o||meOf();const t=Math.min(pkOf(o),Math.max(0,v));if(t>0)o.pk=pkOf(o)-t;return v-t;}
-function huntPay(r,n,g,f,mine){if(g<0&&n===G.player&&mine!==0)g=-pkTake(-g);const N=G.nations[n],own=r&&r.owner===n;if(own){r.gold=Math.max(0,(r.gold||0)+(g||0));r.food=Math.max(0,(r.food||0)+(f||0));}else{if(g)N.gold=Math.max(0,N.gold+g);if(f)N.food=Math.max(0,N.food+f);}}
+// 내가 벌어들인 돈은 창고가 아니라 내가 지닌 돈이 된다 (떠돌이는 무리의 돈)
+function huntPay(r,n,g,f,mine){if(g<0&&n===G.player&&mine!==0)g=-pkTake(-g);const N=G.nations[n],own=r&&r.owner===n;if(g>0&&n===G.player&&mine!==0&&!N.wander){const me=meOf();if(me){me.pk=pkOf(me)+Math.round(g);g=0;}}if(own){r.gold=Math.max(0,(r.gold||0)+(g||0));r.food=Math.max(0,(r.food||0)+(f||0));}else{if(g)N.gold=Math.max(0,N.gold+g);if(f)N.food=Math.max(0,N.food+f);}}
 const huntPurse=(r,n,mine)=>(r&&r.owner===n?r.gold||0:G.nations[n].gold)+(n===G.player&&mine!==0?pkOf():0);
 const huntSay=(n,s,k)=>{if(MPX.pass==='world')logTo(n,s,k);else if(n===G.player)logMsg(s,k);};
 // 조사하다 찾아내는 것: 고을 사정에 맞는 것 가운데 하나
@@ -107,7 +108,7 @@ function huntTake(rid,hid){const me=meOf(),r=R(rid),L=huntOffers(r),h=L.find(x=>
 async function huntDrop(hid){const me=meOf(),h=huntById(hid);if(!h)return;const v=await ask('🗺 보물 찾기를 그만둘까요?',`<p>${ITEMS[h.item].icon} <b>${ITEMS[h.item].name}</b>의 단서를 버립니다.${h.pay?' 의뢰인이 실망합니다 (명성 −1).':''}</p>`,[{label:'계속 찾는다',value:0},{label:'그만둔다',value:1,cls:'danger'}]);if(!v)return;me.hunts=huntsOf(me).filter(x=>x.id!==hid);if(h.pay)addFame(me,-1,'보물 의뢰를 저버림');refreshAll();}
 // 주막에서 단서 더 캐기: 틀린 고을 하나를 지운다
 function huntAsk(hid,rid){const me=meOf(),h=huntById(hid),r=R(rid),N=G.nations[G.player];if(!h||!huntHere(rid))return;if(!selfAct(me))return toast('지금은 움직일 수 없습니다');if(N.ap<=0)return toast('이번 달 행동력이 없습니다');if(huntPurse(r,G.player)<30)return toast('술값 30금이 모자랍니다');
-  huntPay(r,G.player,-30);N.ap--;gainExp(me,1,'cha');const w=huntLeft(h).filter(x=>x!==h.rid);let m;if(w.length&&Math.random()<.45+ST(me,'cha')/220){const x=pick(w);h.ruled=[...h.ruled,x];m=`술잔을 돌리며 캐물었다 — ${R(x).displayName}에는 그런 것이 없다고 한다.`;}else m='술잔을 돌리며 캐물었지만 다들 고개를 저었다.';logMsg('🗺 '+m);toast(m,3500);refreshAll();}
+  huntPay(r,G.player,-30);buyTax(r,30);N.ap--;gainExp(me,1,'cha');const w=huntLeft(h).filter(x=>x!==h.rid);let m;if(w.length&&Math.random()<.45+ST(me,'cha')/220){const x=pick(w);h.ruled=[...h.ruled,x];m=`술잔을 돌리며 캐물었다 — ${R(x).displayName}에는 그런 것이 없다고 한다.`;}else m='술잔을 돌리며 캐물었지만 다들 고개를 저었다.';logMsg('🗺 '+m);toast(m,3500);refreshAll();}
 // 순찰·탐색한 만큼 단서가 모인다. 내가 하면 다, 부하가 하면 절반
 function huntWork(o,n,rid,pts){const out=[];for(const q of G.officers){if(q.nation!==n||!huntsOf(q).length)continue;const self=q===o;
     q.hunts=q.hunts.map(h0=>{if(h0.spot||!h0.cand.includes(rid)||h0.ruled.includes(rid))return h0;const h={...h0,p:{...h0.p},ruled:[...h0.ruled]},need=HUNT_NEED[h.star],nm=ITEMS[h.item].name,seen=q.id===G.me&&n===G.player||MPX.pass==='world';let m='';

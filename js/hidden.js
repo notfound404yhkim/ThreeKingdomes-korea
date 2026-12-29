@@ -180,7 +180,7 @@ const HIDDEN={
       say:'"적은 수로 많은 적을 막으려면 험한 고개를 버려서는 안 됩니다. 이번에는 꼭 들어 주십시오."'}]};
 for(const L of Object.values(HIDDEN))for(const d of L){if(!HIST_PERSONA[d.nm])HIST_PERSONA[d.nm]=d.ps;if(!SKILL_BY_NAME[d.nm]&&d.sk.every(x=>SKILLS[x]))SKILL_BY_NAME[d.nm]=d.sk;}
 Object.assign(HIST_FATHER,{'고주몽':'해모수','고운':'고발','흑치준':'흑치상지','해익':'모본왕','고환권':'영류왕'});
-for(const s of SCENARIOS){const L=HIDDEN[s.id];if(L&&s.desc&&!s.desc.includes('🗝'))s.desc+=` 🗝 어느 고을의 옥에 이름난 이가 갇혀 있다는 소문도 돈다.`;}
+
 
 /* ---------- 바탕 ---------- */
 const hidEnd=s=>String(s||'').replace(/\s*\([^)]*\)\s*$/,'').slice(-1)||'이';

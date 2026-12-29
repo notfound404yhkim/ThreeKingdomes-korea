@@ -564,8 +564,8 @@ function homeHTML(r){
   const royal=isKing(),wandering=isWander();
   const guests=G.officers.filter(o=>o.status==='active'&&o.guest&&o.guest.host===me.id&&o.guest.until===G.turn&&o.guest.loc===me.location);
   const guestList=guests.length?`<div class="cmd"><h4>🍵 머무는 손님 <span class="small">이달까지 머묾</span></h4>${guests.map(o=>`<div class="orow" style="justify-content:space-between">${portraitHTML(o,30)}<span style="flex:1"><b>${esc(o.name)}</b> <small class="muted">${esc(R(o.location).displayName)}에서 옴 · ${relWord(me,o)}</small></span><button class="small" onclick="quickMeet(${o.id},event)">🗣 교류</button><button class="small" onclick="officerDetail(${o.id})">👤 자세히</button></div>`).join('')}</div>`:'';
-  const family=`<div class="home-actions"><button onclick="familyDialog()">💞 가문·혼인</button><button onclick="relationsDialog(meOf().id)">🫱 인물 관계도</button></div>`
-    +guestList+homeFold('invite',invName('home'),inviteHTML('home'),!!partyOf(me,'home')||pickSel('home').size>0)+mateCardHTML()+homeFold('kin','양자·의형제',adoptHTML()+swornCardHTML());
+  const family=`<div class="home-actions"><button onclick="relationsDialog(meOf().id)">🫱 인물 관계도</button><button onclick="clanDialog()">🩸 가문과 족보</button></div>`
+    +guestList+homeFold('invite',invName('home'),inviteHTML('home'),!!partyOf(me,'home')||pickSel('home').size>0)+mateCardHTML()+homeFold('fam','💞 가문·혼인','<div id="fam-in" class="cmd"></div>',true)+homeFold('kin','양자·의형제',adoptHTML()+swornCardHTML());
   const practice=teachHTML()+wayCardHTML()+homeFold('household','돌봄·호위·상단',
     homeDogCard()+gdCard()+(medLv(me)>0?medCardHTML():'')+(sdOf(me)?sdCardHTML():''));
   const court=(royal&&!wandering?`<div class="home-actions"><button onclick="throneDialog()">👑 왕위 계승</button><button class="danger" onclick="dissolveDialog()">🏚 세력 해체</button></div>`+reignCard()+prCard():

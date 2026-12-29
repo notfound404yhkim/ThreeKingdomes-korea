@@ -44,7 +44,7 @@ function bqMake(src){const me=meOf(),pl=huntPlaces(src);let P=pl;if(!isWander())
   else{if(H.length&&Math.random()<.65){const w=pick(H);nm=w[0];say=w[3];}else{const b=isMajor(G.player)?G.player:pick(['고구려','백제','신라']);for(let i=0;i<30&&(!nm||used.has(nm));i++)nm=femName(b);}
     st=tough?{lead:rint(62,80),war:rint(72,88),int:rint(50,72),pol:rint(35,60),cha:rint(86,94)}:{lead:rint(28,50),war:rint(15,38),int:rint(64,88),pol:rint(50,76),cha:rint(90,98)};if(tough){role='장군';say='말 위에서 활을 쏘는 모습에 모두 넋을 잃는다';}}
   return {nm,st,role,age,say,ron:src0,cand:cand.sort((a,b)=>a-b),ruled:[],rid:pick(cand),src,ob:rint(0,RUM.ob.length-1),try:0,face:rint(0,1)};}
-function rumDrink(rid){const me=meOf(),r=R(rid);if(!huntHere(rid)||me.rumB===G.turn)return;if(huntPurse(r,G.player)<RUM.drink)return toast(lackMsg('gold'));huntPay(r,G.player,-RUM.drink);me.rumB=G.turn;let m='술 한 순배에 사람들의 입이 열렸다.';
+function rumDrink(rid){const me=meOf(),r=R(rid);if(!huntHere(rid)||me.rumB===G.turn)return;if(huntPurse(r,G.player)<RUM.drink)return toast(lackMsg('gold'));huntPay(r,G.player,-RUM.drink);buyTax(r,RUM.drink);me.rumB=G.turn;let m='술 한 순배에 사람들의 입이 열렸다.';
   if(!me.bq&&!(me.bqo&&me.bqo.t+2>=G.turn)&&!((me.bqt||0)>G.turn)){const p=.35+(me.bqn||0)*.2+(ST(me,'cha')-60)/400;const q=Math.random()<p&&bqMake(rid);if(q){me.bqo={rid,t:G.turn,q};me.bqn=0;m='술 한 순배가 돌자, 누군가 목소리를 낮추어 미인 이야기를 꺼낸다.';}else me.bqn=(me.bqn||0)+1;}
   toast('🍶 '+m,3500);actSfx('banquet');refreshAll();}
 function bqTake(){const me=meOf(),o=me.bqo;if(!o||me.bq)return;me.bq={...o.q,till:G.turn+8};me.bqo=null;logMsg(`🌸 소문 속의 ${cJo(o.q.nm,'을','를')} 찾아 나선다 — ${o.q.cand.map(x=>R(x).displayName).join(' · ')} 가운데 어딘가.`,'big');toast(`🌸 ${cJo(o.q.nm,'을','를')} 찾아 나섭니다. 그 고을 주막에서 수소문하세요`,4500);actSfx('ok');refreshAll();}

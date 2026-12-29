@@ -43,7 +43,7 @@ const giftSexOK=(k,o)=>WGIFTS[k].s==='b'||WGIFTS[k].s===(isF(o)?'m':'f');// o = 
 function wgiftShop(r){if(!r.wshop||(G.turn||0)-(r.wshopT||0)>=3){const pool=Object.keys(WGIFTS),n=(r.comm||0)>=60?6:5,a=[];while(a.length<n){const k=pick(pool);if(!a.includes(k))a.push(k);}r.wshop=a;r.wshopT=G.turn||0;}
   const me=meOf();let l=r.wshop.filter(k=>giftSexOK(k,me));if(l.length<3)for(const k of ['honey','scent','tea','poem'])if(l.length<3&&!l.includes(k))l.push(k);return l;}
 const wgiftPrice=(r,k)=>Math.round(WGIFTS[k].p*((r.comm||0)>=70?.95:1)/5)*5;
-function wgiftBuy(rid,k){const r=R(rid),me=meOf(),N=G.nations[G.player],p=wgiftPrice(r,k);if(!me||!wgiftShop(r).includes(k))return;const e=at(r.id,()=>{if(N.gold+pkOf()<p)return lackMsg('gold');N.gold-=pkTake(p);return '';});if(e)return toast(e);const b=wgiftOf(me);b[k]=(b[k]||0)+1;
+function wgiftBuy(rid,k){const r=R(rid),me=meOf(),N=G.nations[G.player],p=wgiftPrice(r,k);if(!me||!wgiftShop(r).includes(k))return;const e=at(r.id,()=>{if(N.gold+pkOf()<p)return lackMsg('gold');N.gold-=pkTake(p);return '';});if(e)return toast(e);buyTax(r,p);const b=wgiftOf(me);b[k]=(b[k]||0)+1;
   const m=`${r.displayName} 시장에서 ${cJo(WGIFTS[k].n,'을','를')} 샀다 (금전 ${p}).`;toast(m+' 사저에서 선물할 수 있습니다.',3000);logMsg(m);if(typeof resSfx==='function')resSfx({ok:true},'gift');refreshAll();renderPlace();}
 const likeWho=(k,me)=>matesOf(me).filter(w=>(wifePersona(w,me),WGIFTS[k].like.includes(w.persona)));
 function wgiftShopHTML(r){const me=meOf();if(!me)return '';const l=wgiftShop(r),N=G.nations[G.player],own=wgiftOf(me),has=matesOf(me).length;
