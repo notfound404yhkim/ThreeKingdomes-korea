@@ -2384,3 +2384,19 @@ body:has(#mm-wait) #mp-pop,body:has(#mm-wait) #mp-chat{z-index:9150}
 @media(orientation:landscape) and (max-height:520px){.deb-w{flex-direction:row;align-items:center;justify-content:center;gap:8px}.deb-w .deb-b,.deb-w .deb-b.b1{align-self:center;max-width:50%;flex:0 1 auto}.deb-l{min-height:110px;padding:4px 104px}.deb-f{width:104px}.deb-f .portrait{height:104px!important}.deb-i .deb-st{display:none}}
 
 @media(orientation:landscape) and (max-height:520px){.phb #bt-late{left:68px}}
+
+/* 함께 하기: 같은 자리의 장면 */
+#scn{position:fixed;inset:0;z-index:8980;display:flex;align-items:center;justify-content:center;padding:10px;background:rgba(8,8,10,.8)}#scn[hidden],#cou[hidden]{display:none}
+.scn-box{width:min(860px,100%);max-height:100%;overflow:auto;background:#1d1a15;border:1px solid #c9a24a;border-radius:14px;padding:12px 14px;box-shadow:0 14px 50px #000a}.scn-box h2{margin:2px 0 8px}
+body:has(#scn:not([hidden])) #mp-pop{z-index:9300}
+.scn-box .fs-w{min-width:0}
+@media(max-width:640px){#scn{padding:4px}.scn-box{padding:9px}}
+@media(orientation:landscape) and (max-height:520px){#scn{padding:4px}.scn-box{padding:8px 10px}.scn-box .fs-img{height:52vh}}
+
+@media(orientation:landscape) and (max-height:520px){#cou{padding:3px}.cou-box{padding:6px 10px}.cou-t{margin-bottom:4px}.cou-t b{font-size:16px}.cou-p>img{height:40vh}.cou-b{left:8px;right:8px;bottom:6px;padding:5px 10px;gap:9px}.cou-b .portrait{width:42px!important;height:42px!important}.cou-b p{font-size:14.5px;line-height:1.35}.cou-r b{font-size:36px}.cou-cs{flex-wrap:nowrap;gap:4px;margin:5px 0}.cou-c{flex:1 1 0;min-width:0;width:auto;min-height:0;padding:3px 2px;gap:0}.cou-c .portrait{width:32px!important;height:32px!important}.cou-c b{font-size:11.5px}.cou-c em{font-size:11.5px}.cou-f{gap:6px}.cou-f button{min-height:34px;padding:4px 10px}}
+
+/* 네모(분대 고르기) 단추는 급할 때 잘못 누르지 않게 크게 */
+#tch-tools{gap:9px;align-items:flex-start}#tch-tools [data-tt=box]{width:68px;min-height:66px;border-width:2px;border-color:#c9a45a;border-radius:12px}#tch-tools [data-tt=box] b{font-size:28px;line-height:1}#tch-tools [data-tt=box] span{font-size:14.5px;font-weight:700}#tch-tools [data-tt=box].on{border-color:#ffd54a}
+@media(orientation:landscape) and (max-height:520px){#tch-tools{gap:6px}#tch-tools [data-tt=box]{width:66px;min-height:54px}#tch-tools [data-tt=box] b{font-size:23px}.phb #bt-late{left:86px}}
+
+@media(orientation:landscape) and (max-height:520px){.pb[data-pt=sel] #tch-tools{gap:3px}.pb[data-pt=sel] #tch-tools button{min-height:32px}.pb[data-pt=sel] #tch-tools b{font-size:14px;line-height:1}.pb[data-pt=sel] #tch-tools [data-tt=box]{min-height:45px}.pb[data-pt=sel] #tch-tools [data-tt=box] b{font-size:20px}}

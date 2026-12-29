@@ -42,7 +42,7 @@ const mpLater=f=>{const g=MPD.later;MPD.later=g?()=>{g();MPD.later=f;}:f;};
 function aplBox(t){modal(`<h2>🎯 답을 기다리는 중</h2><p>${t}</p><div class="modal-btns"><button onclick="aplSkip()">기다리지 않고 맡긴다</button></div>`);}
 function aplSkip(){for(const f of [...APL_END])f(null);}
 function aplWait(i,sec,start){return new Promise(res=>{const t0=Date.now();let done=false;const end=v=>{if(done)return;done=true;clearInterval(iv);APL_END.delete(end);res(v);},iv=setInterval(()=>{if(!MP.on||!mpAct()||mpSeat(i).gone||Date.now()-t0>sec*1000)end(null);},300);APL_END.add(end);start(end);});}
-async function aplAsk(i,a){let d;const v=await aplWait(i,75,end=>{d=mpDeal(i,'aplay',a,v=>end(v));});if(v==null){MPD.out.delete(d.id);if(MP.on)mpTo(i,{t:'apl',op:'x',id:d.id});}return {v:v||0,late:v==null,id:d.id};}
+async function aplAsk(i,a,sec=75){let d;const v=await aplWait(i,sec,end=>{d=mpDeal(i,'aplay',a,v=>end(v));});if(v==null){MPD.out.delete(d.id);if(MP.on)mpTo(i,{t:'apl',op:'x',id:d.id});}return {v:v||0,late:v==null,id:d.id};}
 async function aplRes(i,id){const r=await aplWait(i,420,end=>APL.set(id,{i,end}));APL.delete(id);return r;}
 // ---------- 부탁받은 쪽 ----------
 const aplHold=async f=>{let again=false;if(MPI.waitR){mpCancelReady();again=true;toast('겨루는 동안 잠시 멈춥니다. 끝나면 다시 상대를 기다립니다',3000);}try{return await f();}finally{if(again)setTimeout(()=>{if(mpAct()&&!MPI.waitR&&!B&&$('modal').hidden)endTurnFlow(true);},900);}};
