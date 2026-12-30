@@ -372,6 +372,8 @@ function kill(o,why,by){if(by)kinMourn(o,by,30);
   logMsg(`${n}의 ${o.name}(${o.age}세)이(가) ${why}.`,isPlayer(n)?(wasKing||o.id===G.me?'big':'war'):'');
   if(wasKing&&G.nations[n]&&G.nations[n].alive)succeed(n,o);
 }
+// 대를 이을 피붙이가 아무도 없으면 먼 왕족을 찾아 세운다: 선왕과 같은 성을 쓴다
+function royalName(n,dead,used){let nm=makeName(n,used);try{if(!nameStyleOf(n).kr)return nm;let s=clSur(dead,n);if(!s||s==='왕실'||s==='우두머리'||s.length>2)s=ROYAL_SUR[n];if(!s)return nm;for(let i=0;i<30;i++){const g=nm.slice(surOf(nm,n).length),x=s+g;if(g&&!used.has(x))return x;nm=makeName(n,used);}}catch(e){console.error(e);}return nm;}
 // 왕위 계승: 왕이 죽으면 태자가 잇는다 (내가 왕이었다면 내가 태자로 이어 간다)
 function succeed(n,dead){
   const used=new Set(G.officers.map(x=>x.name));const cap=capOf(n);
@@ -382,7 +384,7 @@ function succeed(n,dead){
     h.king=true;h.role='왕';h.rank=null;h.loyalty=100;h.nation=n;linkKin(h,dead);for(const c of dead.children||[])if(c.id&&c.id!==h.id)linkKin(h,OFF(c.id));
     G.nations[n].ruler=h.id;if(cap&&!cap.governor)cap.governor=h.id;if(G.me===dead.id)G.me=h.id;
     logMsg(`${dead.name}의 자식 ${h.name}이(가) ${n}의 왕위를 이었다.`,isPlayer(n)?'big':'war');return;}
-  const heir=newOfficer(n,{name:makeName(n,used),role:'왕',king:true,stats:{lead:rint(45,80),war:rint(35,80),int:rint(40,85),pol:rint(40,85),cha:rint(45,85)},age:rint(18,34),loyalty:100,location:cap?cap.id:null,sprite:dead.sprite});
+  const heir=newOfficer(n,{name:royalName(n,dead,used),role:'왕',king:true,stats:{lead:rint(45,80),war:rint(35,80),int:rint(40,85),pol:rint(40,85),cha:rint(45,85)},age:rint(18,34),loyalty:100,location:cap?cap.id:null,sprite:dead.sprite});
   heir.merit=60;heir.health=rint(70,100);G.nations[n].ruler=heir.id;if(cap&&!cap.governor)cap.governor=heir.id;
   if(G.me===dead.id){G.me=heir.id;}
   logMsg(`${heir.name}이(가) ${n}의 왕위를 이었다.`,isPlayer(n)?'big':'war');
@@ -1097,7 +1099,7 @@ function setTreaty(a,b,type,months){const until=G.turn+months;G.nations[a].treat
 function breakTreaty(a,b){
   const t=G.nations[a].treaties[b];delete G.nations[a].treaties[b];delete G.nations[b].treaties[a];
   G.nations[b].relations[a]=clampN(G.nations[b].relations[a]-(t?45:15),-100,100);
-  if(t)for(const n of NATION_IDS)if(n!==a&&n!==b&&G.nations[n].alive)G.nations[n].relations[a]=clampN(G.nations[n].relations[a]-12,-100,100);
+  if(t)for(const n of NATION_IDS)if(n!==a&&n!==b&&G.nations[n]&&G.nations[n].alive)G.nations[n].relations[a]=clampN(G.nations[n].relations[a]-12,-100,100);
   if(t)logMsg(`${a}이(가) ${b}와(과)의 ${t.type}을 깨뜨렸다. 주변 나라의 신뢰가 떨어졌다.`,'war');
 }
 
@@ -1444,7 +1446,7 @@ function battleToll(spec,res){
   if(!res.bloodless){updateStreak(res.winner==='att'?att:def,res.winner==='att'?def:att);for(const o of spec.att.officers){gainExp(o,res.winner==='att'?8:4,expFight(o));battleInsight(o,spec,'att',res.winner==='att');}for(const o of spec.def.officers){gainExp(o,res.winner==='def'?8:4,expFight(o));battleInsight(o,spec,'def',res.winner==='def');}}
   // 인물 피해 (실시간 전투에서 장수 병사 그림이 쓰러진 경우)
   for(const c of res.offCas||[]){const o=OFF(c.id);if(!o)continue;
-    if(c.fate==='dead'){const foe=o.nation===att?def:att;if(o.king){kill(o,'싸움터에서 전사했다',foe);continue;}kinMourn(o,foe,30);o.status='dead';logMsg(`${o.nation}의 ${o.name}이(가) 전사했다.`,'war');}
+    if(c.fate==='dead'){const foe=o.nation===att?def:att;if(o.king){kill(o,'싸움터에서 전사했다',foe);continue;}kinMourn(o,foe,30);o.status='dead';o.died={t:G.turn,y:G.year,m:G.month,a:o.age,why:`${foe&&foe!=='중립'?cJo(foe,'과','와')+'의 싸움에서':'싸움터에서'} 전사했다`,by:foe};logMsg(`${o.nation}의 ${o.name}이(가) 전사했다.`,'war');}
     else if(c.fate==='injured'){wound(o,Math.random()<.3);}
     else if(c.fate==='captured'){capture(o,c.by);if(o.status==='captive')logMsg(`${o.nation}의 ${o.name}이(가) 사로잡혔다.`,'war');}}
   // 자동 전투: 장수도 다치거나 죽을 수 있다
@@ -1485,7 +1487,7 @@ function applyBattle(spec,res,m){
     if(att===G.player&&!G.nations[att].wander&&(isKing()||m.officers.includes(G.me)))(G.pendingConq=G.pendingConq||[]).push({rid:t.id,from:m.from,offs:spec.att.officers.filter(o=>o.status==='active').map(o=>o.id)});
     if(G.nations[att].wander)settleWander(att,t);// 방랑군이 땅을 얻으면 나라가 선다
     logMsg(res.bloodless?`${att}군이 비어 있던 ${t.displayName}에 무혈 입성했다.`:`${att}군이 ${t.displayName}을(를) 함락했다! (${prev})`,isPlayer(att)||isPlayer(prev)?'big':'war');
-    if(G.nations[prev].capital===t.id){const rest=regionsOf(prev);if(rest.length){const nc=rest.sort((a,b)=>b.pop-a.pop)[0];G.nations[prev].capital=nc.id;logMsg(`${prev}이(가) ${nc.displayName}(으)로 도읍을 옮겼다.`,'war');}}
+    if(G.nations[prev].capital===t.id){const rest=regionsOf(prev);if(rest.length){const nc=capNext(prev);G.nations[prev].capital=nc.id;logMsg(`${prev}이(가) ${nc.displayName}(으)로 도읍을 옮겼다.`,'war');}}
     if(!regionsOf(prev).length)destroyNation(prev,att);
   }else{
     t.troops=res.def;t.gear={...defG};if(G.nations[att].wander){wanderDefeat(m,res.att,attFood);}else returnHome(m,res.att,attG);{const home=R(m.from).owner===att?R(m.from):capOf(att);if(home&&attFood)home.food=(home.food||0)+attFood;}// 남은 군량은 떠나온 고을로
@@ -1592,7 +1594,7 @@ function foundNation(r,leader,why){const old=r.owner;const name=rebelName(r);con
   k.nation=name;k.king=true;k.role='왕';k.rank=null;k.loyalty=100;k.location=r.id;k.traitorTo=null;k.merit=40;k.health=k.health||80;N.ruler=k.id;r.governor=k.id;
   for(const x of G.officers)if(x.status==='active'&&x.nation===old&&x.location===r.id&&x!==k){const fl=regionsOf(old)[0];if(fl)x.location=fl.id;}
   G.nations[old]&&(G.nations[old].relations[name]=-60);ranksOf(name);
-  if(G.nations[old]&&G.nations[old].capital===r.id){const rest=regionsOf(old);if(rest.length)G.nations[old].capital=rest.sort((a,b)=>b.pop-a.pop)[0].id;}
+  if(G.nations[old]&&G.nations[old].capital===r.id){const nc=capNext(old);if(nc)G.nations[old].capital=nc.id;}
   if(G.nations[old]&&!regionsOf(old).length)destroyNation(old,name);
   logMsg(`${r.displayName}에서 ${cJo(k.name,'이','가')} ${why} 「${name}」${/[가-힣]/.test(name.slice(-1))&&((name.slice(-1).charCodeAt(0)-0xAC00)%28)?'을':'를'} 세웠다!`,isPlayer(old)?'big':'war');if(typeof MV!=='undefined')MV.overlayKey='';return name;}
 // 이민족 침입: 변방에 한 달 앞서 나타나 노략질하러 온다

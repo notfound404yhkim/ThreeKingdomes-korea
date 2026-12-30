@@ -45,11 +45,11 @@ function secedeRegion(r,o,name,why){const old=r.owner,N=ensureNation(name,{desc:
   r.owner=name;N.capital=r.id;r.loyalty=Math.max(55,r.loyalty);r.order=Math.max(40,r.order-10);
   o.nation=name;o.king=true;o.role='왕';o.rank=null;o.loyalty=100;o.location=r.id;o.traitorTo=null;o.merit=Math.max(o.merit||0,40);N.ruler=o.id;r.governor=o.id;
   for(const x of G.officers)if(x.status==='active'&&x.nation===old&&x.location===r.id&&x!==o){const fl=regionsOf(old)[0];if(fl)x.location=fl.id;}
-  if(G.nations[old]&&G.nations[old].capital===r.id){const rest=regionsOf(old);if(rest.length)G.nations[old].capital=rest.sort((a,b)=>b.pop-a.pop)[0].id;}
+  if(G.nations[old]&&G.nations[old].capital===r.id){const nc=capNext(old);if(nc)G.nations[old].capital=nc.id;}
   ranksOf(name);logMsg(`✊ ${r.displayName}의 ${o.name}이(가) ${why} 「${name}」을(를) 세웠다!`,isPlayer(old)?'big':'war');if(typeof MV!=='undefined')MV.overlayKey='';return name;}
 /* kind: 'vassal'(속국이 됨) | 'annex'(나라를 바침). 따르지 않은 사람들의 목록을 돌려준다 */
 function dissentOf(Y,X,kind){const out=[];const cap=G.nations[Y].capital,annex=kind==='annex';
-  const offs=officersOf(Y).filter(o=>o.status==='active'&&!o.king&&o.id!==G.me&&!o.marching&&!o.travel);
+  const offs=officersOf(Y).filter(o=>o.status==='active'&&!o.king&&!isMeAny(o.id)&&!o.marching&&!o.travel);
   let rise=0;const maxRise=Math.max(1,Math.floor(regionsOf(Y).length*(annex?.3:.2)));
   for(const o of offs.sort(()=>Math.random()-.5)){const loy=o.loyalty||60;
     /* 충성이 높을수록, 이름난 무장·매력 있는 인물일수록 나라를 넘기지 않으려 한다 */

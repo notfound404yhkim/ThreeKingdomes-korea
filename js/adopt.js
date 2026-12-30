@@ -36,8 +36,8 @@ function adoptHTML(){const me=meOf();if(!me||isWander())return '';const L=orphan
 {const _kl=kidLine;kidLine=function(p,c){const h=_kl.apply(this,arguments);return c&&c.adopt?`<span class="tag blue" title="친${parWord(OFF(c.adopt.id))} ${esc(c.adopt.name)}${c.adopt.old!==c.name?' · 본디 이름 '+esc(c.adopt.old):''}">${c.fem?'양녀':'양자'}</span> ${h}`:h;};}
 
 /* ---------- 누가 어떻게 세상을 떠났나 ---------- */
-{const _k=kill;kill=function(o,why,by){if(o&&!o.died)o.died={t:G.turn,y:G.year,why:String(why||'세상을 떠났다'),by:by||null};return _k.apply(this,arguments);};}
-{const _ca=captiveAct;captiveAct=function(o,act,by){const r=_ca.apply(this,arguments);if(o&&act==='kill'&&o.status==='dead'&&!o.died)o.died={t:G.turn,y:G.year,why:'처형되었다',by:by||G.player};return r;};}
+{const _k=kill;kill=function(o,why,by){const fresh=o&&!o.died;if(fresh)o.died={t:G.turn,y:G.year,m:G.month,a:o.age,why:String(why||'세상을 떠났다'),by:by||null};const r=_k.apply(this,arguments);if(fresh&&o.status!=='dead')delete o.died;/* 신물이 살려 낸 사람 */return r;};}
+{const _ca=captiveAct;captiveAct=function(o,act,by){const r=_ca.apply(this,arguments);if(o&&act==='kill'&&o.status==='dead'&&!o.died)o.died={t:G.turn,y:G.year,m:G.month,a:o.age,why:`${by||G.player}에 사로잡혀 처형되었다`,by:by||G.player};return r;};}
 
 /* ---------- 달마다 ---------- */
 function adoptMonthly(){const seen=new Map();

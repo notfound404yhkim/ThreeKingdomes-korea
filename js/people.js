@@ -31,7 +31,7 @@ function capHome(o){const cap=capOf(G.player);o.status='active';o.captor=null;o.
 // 외교 창 · 외교 목록 · 옆 칸: 갇힌 우리 사람과 몸값 단추
 {const _nd=nationDiplo;nationDiplo=function(n){_nd.apply(this,arguments);const box=$('modal-box');if(!box||$('modal').hidden)return;box.querySelectorAll('[data-rs]').forEach(b=>{const row=b.closest('.wd-m'),nm=row&&row.querySelector('b'),o=nm&&capOurs(n).find(x=>x.name===nm.textContent);if(!o||row.querySelector('[data-cb]'))return;const w=document.createElement('div');w.className='line';w.style.gap='6px';b.replaceWith(w);w.innerHTML=`<button class="small primary" data-cb="${o.id}">💰 몸값 ${fmt(capCost(o))} <small>될 듯 ${Math.round(capOdds(o)*100)}%</small></button>`;w.appendChild(b);});capBind(box,()=>nationDiplo(n));};}
 {const _dd=diploDialog;diploDialog=function(){_dd.apply(this,arguments);const L=capOurs(),t=document.querySelector('#modal-box .grid-table');if(!L.length||!t)return;const d=document.createElement('div');d.className='cmd';d.innerHTML=`<h4>⛓ 적국에 갇힌 우리 사람 ${L.length}명</h4>${L.map(capRow).join('')}`;t.before(d);capBind(d,()=>diploDialog());};}
-{const _sd=sideDiploHTML;sideDiploHTML=function(n){let h=_sd.apply(this,arguments);const L=capOurs(n);if(!L.length)return h;setTimeout(()=>{const s=$('side');if(s)capBind(s);},0);return h+`<div class="card"><h3>⛓ ${n==='중립'?'이 땅 호족':esc(n)}에게 갇힌 우리 사람</h3>${L.map(capRow).join('')}</div>`;};}
+{const _sd=sideDiploHTML;sideDiploHTML=function(n){let h=_sd.apply(this,arguments);const L=capOurs(n);if(!L.length)return h;setTimeout(()=>{const s=$('side');if(s)capBind(s);},0);return h+`<div class="card sd-cap"><h3>⛓ ${n==='중립'?'이 땅 호족':esc(n)}에게 갇힌 우리 사람</h3>${L.map(capRow).join('')}</div>`;};}
 
 // ---------- 2) 밀서 ----------
 // 아는 사람: 첩보·내통으로 이름을 알게 됐거나 전부터 사귄 사람

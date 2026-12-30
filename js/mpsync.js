@@ -7,7 +7,7 @@
    ============================================================================ */
 const MP={on:false,host:false,my:0,seats:[],base:null,phase:'off',nick:'',code:'',peers:new Map(),lastOps:0};
 // 모두가 함께 쓰는 것
-const MP_SHARED=new Set('ver scenario year month turn difficulty nations regions officers marches convoys captives ronin customNations nationNames rankV sexV famV bands bonds feuds weds heroT westCool customScen sim relSeeded events era voy rum rumS nationLabel omP warR'.split(' '));
+const MP_SHARED=new Set('ver scenario year month turn difficulty nations regions officers marches convoys captives ronin customNations nationNames rankV sexV famV bands bonds feuds weds heroT westCool customScen sim relSeeded events era voy rum rumS nationLabel omP warR hm'.split(' '));
 // 이 컴퓨터에서 잠깐 쓰는 것 (주고받지도, 자리에 접지도 않는다)
 const MP_LOCAL=new Set(['aiPhase','spendAt','_actor','mp','seq']);
 const mpSeatKey=k=>!MP_SHARED.has(k)&&!MP_LOCAL.has(k);
@@ -51,7 +51,7 @@ const mpHasId=a=>a.length>0&&a.every(x=>mpObj(x)&&x.id!=null);
 // 칸 순서가 달라도 같은 것은 같은 글자가 되게. 뺄 것은 글자가 아니라 자료 그대로 보낸다 (받는 쪽에서 따옴표를 바꾸므로)
 const mpKeyOf=x=>JSON.stringify(x,(k,v)=>mpObj(v)&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,q)=>{o[q]=v[q];return o;},{}):v);
 const mpBag=(a)=>{const m=new Map();for(const x of a){const j=mpKeyOf(x);m.set(j,(m.get(j)||0)+1);}return m;};
-const MP_LISTS=new Set(['ronin','captives','bands','marches','convoys','officers','weds','vault','voy']);
+const MP_LISTS=new Set(['ronin','captives','bands','marches','convoys','officers','weds','vault','voy','hm']);
 const mpNmUniq=a=>new Set(a.map(x=>x&&x.name)).size===a.length;
 function mpDiffV(a,b,path,out){
   if(a===b)return;const ta=mpObj(a),tb=mpObj(b);

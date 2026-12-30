@@ -185,7 +185,7 @@ window.addEventListener('resize',()=>{if(MP.on&&$('mp-chat'))mpPlace();});
 function mpSay(t){MPI.chat.push({sys:true,text:typeof josaAuto==='function'?josaAuto(String(t)):String(t)});mpChatDraw();}
 // 채팅에서 부르는 이름: 인물(별명). to: 귓속말을 받는 자리 (없으면 모두에게)
 const mpChatNm=i=>{const o=mpMeOff(i),k=mpSeat(i).nick||'이름 없음';return o?o.name.replace(/\(.*\)$/,'')+'('+k+')':k;};
-function mpChatIn(i,text,to){text=String(text||'').slice(0,200);if(!text)return;MPI.chat.push({i,nick:mpChatNm(i),n:mpSeatVal(i,'player'),text,to:to==null?null:to===MP.my?'나':mpChatNm(to),mine:i===MP.my});if(i!==MP.my&&MPI.chatOff&&(to!=null||document.documentElement.classList.contains('phone')))toast((to!=null?'🔒 ':'💬 ')+mpChatNm(i)+' : '+text,4500);if(MPI.chat.length>80)MPI.chat.shift();if(i!==MP.my&&typeof sfx==='function')sfx('click');
+function mpChatIn(i,text,to){text=String(text||'').slice(0,200);if(!text)return;MPI.chat.push({i,nick:mpChatNm(i),n:mpSeatVal(i,'player'),text,to:to==null?null:to===MP.my?'나':mpChatNm(to),mine:i===MP.my});if(i!==MP.my&&MPI.chatOff)toast((to!=null?'🔒 ':'💬 ')+mpChatNm(i)+' : '+text,4500);if(MPI.chat.length>80)MPI.chat.shift();if(i!==MP.my&&typeof sfx==='function')sfx('click');
   // 전장에서는 그 사람 장수의 말풍선으로도
   if(to==null&&B&&typeof warSay==='function'){const id=mpSeatVal(i,'me'),n=mpSeatVal(i,'player'),u=B.units.find(x=>x.isGen&&!x.dead&&x.officer&&x.officer.id===id)||B.units.find(x=>x.isGen&&!x.dead&&x.sq&&x.sq.nation===n);if(u)warSay(u,text,Math.min(9000,3500+text.length*110));}
   mpChatDraw();if(to==null&&typeof mpTalkIn==='function')mpTalkIn(i,text);}

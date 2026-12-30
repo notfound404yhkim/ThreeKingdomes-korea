@@ -57,13 +57,13 @@ function sparAsk(i){const e=sparWhy(i);if(e)return toast(e);if(mpWaiting(i,'spar
   mpDeal(i,'spar',{},v=>{if(!v){if(ap)N.ap++;mpTell(`⚔ ${cJo(o.name,'이','가')} 일기토를 사양했다.`);tkSys(tkFind(i),'상대가 일기토를 사양했습니다 (행동력은 돌려받음)');refreshAll();return;}sparRun(i,true);});
   tkSys(tkFind(i),'⚔ 일기토를 청했습니다');refreshAll();}
 function sparAnswer(d,v){mpTo(d.from,{t:'dres',id:d.id,v:v?1:0});if(v)sparRun(d.from,false);}
-async function sparRun(i,host,tour){const me=meOf(),o=mpMeOff(i);if(!me||!o||B||SPAR){mpTo(i,{t:'spar',k:'no'});return toast('지금은 겨룰 수 없습니다');}
+async function sparRun(i,host,tour,P){const me=P?P.a:meOf(),o=P?P.b:mpMeOff(i);/* P: 내세운 두 사람과 고을 (hmguard.js) */if(!me||!o||B||SPAR){mpTo(i,{t:'spar',k:'no'});return toast('지금은 겨룰 수 없습니다');}
   if(typeof closeQuick==='function')closeQuick();closeModal();mpOff('mp-pop');const S=SPAR={i,host,at:performance.now(),ln:0,dn:0,ls:0,ds:0,sn:0,rq:0};let out=null;
-  try{out=await soloDuel(R(me.location)||capOf(G.player),me,{name:o.name,role:o.role==='왕'?'장군':o.role,stats:{...o.stats,war:ST(o,'war')},sprite:o.sprite},!host);}catch(e){console.error(e);}
+  try{out=await soloDuel(R(P?P.rid:sparAt(me))||capOf(G.player),me,{name:o.name,role:o.role==='왕'?'장군':o.role,stats:{...o.stats,war:ST(o,'war')},sprite:o.sprite},!host);}catch(e){console.error(e);}
   SPAR=null;if(!MP.on)return;if(!S.over){if(!S.lost)mpTo(i,{t:'spar',k:'no'});mpPopDraw();return;}
   if(tour){mpPopDraw();return out;}/* 대회의 한 판: 뒤처리는 대회가 한다 */
   if(host&&out){const w=out.won?me:o,l=out.won?o:me;me.sparT={...(me.sparT||{}),[o.id]:G.turn};o.sparT={...(o.sparT||{}),[me.id]:G.turn};addBond(me,o,5);addFame(w,2,`${cJo(l.name,'과','와')} 겨루어 이김`);gainExp(w,2,'war');gainExp(l,1,'war');
-    const m=`⚔ ${R(me.location)?R(me.location).displayName+'에서 ':''}${cJo(w.name,'이','가')} ${cJo(l.name,'과','와')} 겨루어 이겼다! (친밀 +5 · 이긴 이 명성 +2)`;mpTell(m,true);mpFlush();mpNote(i,m,true);mpTo(i,{t:'spar',k:'res',text:m});const c=tkFind(i);if(c&&!c.q)tkSys(c,m);refreshAll();}
+    const m=`⚔ ${R(sparAt(me))?R(sparAt(me)).displayName+'에서 ':''}${cJo(w.name,'이','가')} ${cJo(l.name,'과','와')} 겨루어 이겼다! (친밀 +5 · 이긴 이 명성 +2)`;mpTell(m,true);mpFlush();mpNote(i,m,true);mpTo(i,{t:'spar',k:'res',text:m});const c=tkFind(i);if(c&&!c.q)tkSys(c,m);refreshAll();}
   mpPopDraw();}
 function sparLost(t){const S=SPAR;if(!S||S.lost)return;S.lost=true;toast(t||'상대의 소식이 끊겨 겨루기를 그만두었습니다',4000);if(B&&B.spec.duelMode)closeBattle();}
 const sparOn=()=>!!(SPAR&&B&&B.spec&&B.spec.duelMode&&B.duel);

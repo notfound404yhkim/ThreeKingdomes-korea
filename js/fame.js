@@ -72,10 +72,11 @@ function npcSpec(r,foeNation,foeTroops,myTroops,officers){const offs=officers.fi
 // 전투를 치른다: 직접(전장) 또는 자동. 돌아오면 끝난 전투 결과
 // 고을에서 벌인 싸움이 끝나면 떠났던 시설(열어 둔 명령 칸까지)로 돌아간다. 주막 의뢰는 어디서 맡았든 주막으로
 function fightBack(inn){const reg=UI.screen==='region'&&UI.region,rid=reg||inn||null,place=reg&&UI.place||(inn?'inn':null);
-  const ok=!!rid&&(R(rid).owner===G.player||isWander()&&!!meOf()&&meOf().location===rid);if(!ok)return {ok:false,label:'전략 지도로'};
+  const ok=!!rid&&(R(rid).owner===G.player||fightGuest(rid)||isWander()&&!!meOf()&&meOf().location===rid);if(!ok)return {ok:false,label:'전략 지도로'};
   const p=PLACES.find(x=>x.id===place),nm=p?placeName(p,R(rid)):'고을',j=(nm.charCodeAt(nm.length-1)-0xAC00)%28;
   return {ok,rid,place,cmd:place&&UI.openCmd?UI.openCmd[place]:null,label:nm+(j===0||j===8?'로':'으로')+' 돌아가기'};}
-async function fightReturn(b){if(!b.ok||!(R(b.rid).owner===G.player||isWander()))return enterStrategy();
+const fightGuest=id=>hmAt(id)||envAt(id);
+async function fightReturn(b){if(!b.ok||!(R(b.rid).owner===G.player||isWander()||fightGuest(b.rid)))return enterStrategy();
   await UI.openRegion(b.rid);if(UI.screen!=='region')return enterStrategy();if(b.place){UI.openCmd={[b.place]:b.cmd||null};UI._popUse=null;UI.openPlace(b.place);}}
 async function npcFight(spec,direct){if(direct){const back=fightBack(spec.inn);spec.backLabel=back.label;const res=await runBattle(spec,0);
     await fightReturn(back);return res;}

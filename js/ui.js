@@ -401,7 +401,7 @@ function renderLegend(){
   if(UI.lgFold==null){try{UI.lgFold=localStorage.getItem('samguk_lgfold')==='1';}catch(e){UI.lgFold=false;}}
   el.classList.toggle('fold',UI.lgFold);if(UI.lgFold){el.innerHTML='<button class="small lg-open" onclick="legendFold(false)" title="지도 색 설명과 나라 목록을 폅니다">▸ 나라 목록</button>';return;}
   const sy=el.scrollTop;let h='';
-  h+=`<div class="lg-tabs">${[['faction','나라별 색'],['ally','동맹별'],['relation','외교 관계']].map(([k,n])=>`<button class="small${mode===k?' on':''}" onclick="mapModeSet('${k}')">${n}</button>`).join('')}</div><button class="lg-fold" onclick="legendFold(true)" title="이 창을 접습니다">◂ 접기</button>`;
+  h+=`<div class="lg-tabs">${[['faction','나라별 색'],['ally','동맹별'],['relation','외교 관계'],['terrain','지형'],['economy','경제'],['military','군사']].map(([k,n])=>`<button class="small${mode===k?' on':''}" onclick="mapModeSet('${k}')">${n}</button>`).join('')}</div><button class="lg-fold" onclick="legendFold(true)" title="이 창을 접습니다">◂ 접기</button>`;
   if(mode==='relation'){const L=NATION_IDS.filter(n=>n!==G.player&&n!=='중립'&&G.nations[n]&&G.nations[n].alive&&regionsOf(n).length).map(n=>({n,k:relKind(n),v:Math.round(G.nations[n].relations[G.player]||0)}));
     h+=`<h5>우리와의 관계</h5>`+sw(REL_KIND.me[1],`${lgNat(G.player)} <span class="muted">우리</span>`,'me');for(const k in REL_KIND){const M=L.filter(x=>x.k===k).sort((a,b)=>b.v-a.v);if(M.length)h+=`<div class="lg-rk" style="color:${REL_KIND[k][2]}">${REL_KIND[k][0]}</div>`+M.map(x=>sw(REL_KIND[k][1],`${lgNat(x.n)} <span class="muted">${x.v>0?'+':''}${x.v}</span>`)).join('');}if(G.regions.some(r=>relKind(r.owner)==='none'))h+=sw(REL_KIND.none[1],'빈 땅');}
   else if(mode==='ally')h+=allyLegend(sw);
@@ -434,7 +434,7 @@ function renderSide(){
   if(id){const r=R(id),d=MAP_DEF.regions[id-1];const mine=r.owner===G.player;const N=G.nations[r.owner];
     const gov=r.governor?OFF(r.governor):null;const cap=N&&N.capital===id;
     const tr=treaty(G.player,r.owner);
-    h+=`<div class="card"><h3><span style="color:${NATIONS[r.owner].color}">●</span>${esc(r.displayName)}${cap?'<span class="tag gold">도읍</span>':''}</h3>
+    h+=`<div class="card sd-town"><h3><span style="color:${NATIONS[r.owner].color}">●</span>${esc(r.displayName)}${cap?'<span class="tag gold">도읍</span>':''}</h3>
       <div class="small muted">${r.owner}${r.owner!==G.player&&tr?` · ${tr}`:''} · ${r.terrain} · ${r.nodeType}${r.displayName!==r.originalName?` · 옛 이름 ${esc(r.originalName)}`:''}${r.modernName?` · 지금의 ${r.modernName}`:''}</div>
       <div class="small" style="margin-top:4px">${TERRAIN_INFO[r.terrain].desc}</div>`;
     if(r.calamity)h+=`<div class="intel" style="border-color:#e0634e"><b>${CALAMITY[r.calamity.k].ico} ${CALAMITY[r.calamity.k].name}</b> <span class="small muted">${r.calamity.until-G.turn>0?r.calamity.until-G.turn+'달 남음':'곧 걷힘'}</span>${mine?' — 곡물창고에서 구휼하고, 역병은 의원에서 치료하세요.':''}</div>`;
@@ -442,7 +442,7 @@ function renderSide(){
     if(!mine)h+=intelHTML(id)+infilHTML(id);
     h+=regionPeopleHTML(id,mine);
     if(mine){
-      h+=`<div class="kv"><span>인구</span><span>${fmt(r.pop)} (${STAGES[stageOf(r.pop)].name})</span><span>경제</span><span>${r.economy}</span>${specOf(r).length?`<span>특색</span><span class="tip-w">${specHTML(r)}</span>`:''}`;
+      h+=`<div class="kv"><span>인구</span><span>${fmt(r.pop)} (${STAGES[stageOf(r.pop)].name})</span><span>경제</span><span>${r.economy}</span>${specOf(r).length?`<span>특색</span><span class="tip-w">${specHTML(r)}</span>`:''}${cfTag(r)?`<span>도읍의 기틀</span><span class="tip-w">${cfTag(r)}</span>`:''}`;
       if(mine)h+=`<span>태수</span><span>${gov?esc(gov.name):'없음'}</span><span>수입</span><span>매달 약 ${fmt(regionIncome(r))} 금전</span><span>창고</span><span>식량 ${fmt(r.food||0)} · 금전 ${fmt(r.gold||0)}</span><span>월간 식량 수지</span><span title="이달 예상 수확량 − 백성 양식 − 군량. 가을(9·10월)에 크게 늘어납니다">${(v=>`${v<0?'−':'+'}${fmt(Math.abs(v))}`)(foodNet(r))}</span>`;
       h+=`</div>`;
       if(mine)h+=neglectNote(r)+fold('sd-meter',`📈 고을 현황 <span class="fold-sum">농업 ${Math.round(r.agri)} · 상업 ${Math.round(r.comm)}</span>`,meter('농업',r.agri,agriCap(r))+meter('상업',r.comm,commCap(r))+meter('성벽',r.wall,100,'#b9a58a')+meter('방어도',defenseOf(r),100,'#d08a5a')+meter('민심',r.loyalty,100,r.loyalty<30?'#e0634e':'#8fd16a')+meter('치안',r.order)+meter('훈련도',r.train,100,'#7fa6d9'));
@@ -456,7 +456,7 @@ function renderSide(){
       if(gvO&&govDom>1)h+=`<div class="small" style="margin-top:2px">태수 <b>${esc(gvO.name)}</b>${rankOf(gvO)?' · '+rankOf(gvO).name:''}${govDom>1?' · 관할 '+govDom+'곳':''}</div>`;
       h+=`<div class="small" style="margin-top:4px">${here?`<b style="color:#ffe9a8">★ ${id===myRegionId()?'현재 거점':'내 관할'} · ${ruleDomain().has(id)?'직접 통치':gov?(gov.king?'왕 ':'태수 ')+esc(gov.name)+' 휘하':'체류 중'}</b>`:`고을 방침: ${r.policy==='manual'?'맡기지 않음':POLICIES[r.policy||'balance']}`}</div>`;
       {const tt=th.filter(m=>m.to===id);if(tt.length)h+=`<div class="intel" style="border-color:#e0634e"><b class="red">⚠ 적군 ${fmt(tt.reduce((a,m)=>a+troopsSum(m.troops),0))}명이 이 고을을 노립니다</b> <span class="small muted">(${tt[0].delay>0?tt[0].delay+'달 뒤':'이번 달 말'})</span>${reinforceSrc(id).length?`<div class="btnrow">${aidBtnHTML(id)}</div>`:""}</div>`;}
-      h+=`<div class="btnrow">${here?`<button class="primary" onclick="UI._care=${id};UI.openRegion(${id})">${uic('governmentOffice')} 내정</button>`:''}${canCommand(id)?`<button onclick="marchDialog(${id})">${uic('cmMarch')} 출정</button><button onclick="transferDialog(${id})">${uic('cmMove')} 수송</button>`:''}${!here?`<button onclick="goThere(${id})">이곳으로 가기</button>`:''}${id===myRegionId()&&(isKing()||ruleDomain().size)?`<button onclick="orderBoard({rid:${id}})" title="인재에게 상시 임무 또는 특별 임무를 부여합니다">📋 임무 부여</button>`:isKing()&&id!==myRegionId()?`<button onclick="delegPolicyModal(${id})" title="태수가 일을 맡기는 기준을 바꿉니다">🏯 고을 방침 <small>${polIc(r)}</small></button>`:''}</div>`;}
+      h+=`<div class="btnrow">${here?`<button class="primary" onclick="UI._care=${id};UI.openRegion(${id})">${uic('governmentOffice')} 고을로 들어가기</button>`:''}${canCommand(id)?`<button onclick="marchDialog(${id})">${uic('cmMarch')} 출정</button><button onclick="transferDialog(${id})">${uic('cmMove')} 수송</button>`:''}${!here?`<button onclick="goThere(${id})">이곳으로 가기</button>`:''}${id===myRegionId()&&(isKing()||ruleDomain().size)?`<button onclick="orderBoard({rid:${id}})" title="인재에게 상시 임무 또는 특별 임무를 부여합니다">📋 임무 부여</button>`:isKing()&&id!==myRegionId()?`<button onclick="delegPolicyModal(${id})" title="태수가 일을 맡기는 기준을 바꿉니다">🏯 고을 방침 <small>${polIc(r)}</small></button>`:''}</div>`;}
     else{
       const src=marchSources(id);
       if(src.length)h+=`<div class="btnrow">${src.slice(0,3).map(x=>`<button onclick="marchDialog(${x.r.id},${id})">${esc(x.r.displayName)}에서${x.rt.hops?` (${x.rt.hops}달)`:''}</button>`).join('')}<button class="primary" onclick="pickMarchSource(${id})">🗺 출발할 고을을 지도에서 고르기</button></div>`;
@@ -479,7 +479,7 @@ function renderSide(){
   // 나라 개요 (방랑군이면 방랑군 지휘판)
   const N=G.nations[G.player];
   if(N.wander){h+=wanderHTML();side.innerHTML=h;wanderBind(side);return;}
-  {const sr=MV.sel&&R(MV.sel),on=sr&&sr.owner;if(on&&on!==G.player){h+=sideDiploHTML(on);side.innerHTML=h;renderLegend();MV.domain=[...myDomain()];return;}}
+  {const sr=MV.sel&&R(MV.sel),on=sr&&sr.owner;if(on&&on!==G.player)h+=sideDiploHTML(on);}/* 국정 현황은 「요약」에 늘 보인다 */
   h+=`<div class="card"><h3>${G.player} 국정 현황</h3><div class="kv"><span>세율</span><span>${taxPct(N.tax||1)}% (${taxName(N.tax||1)})</span><span>도읍</span><span>${esc(R(N.capital).displayName)}</span><span>외교 관계</span><span>${Object.entries(N.treaties).map(([k,t])=>`${k} ${t.type}`).join(', ')||'없음'}</span></div>
     <div class="small muted" style="margin-top:6px">${G.unified?'천하 통일을 이루었습니다':`승리 조건 · 천하 통일<br>남은 나라 <b>${rivalsLeft().length}곳</b>: ${rivalsLeft().map(esc).join(' · ')||'없음'}${(v=>v.length?`<br>우리 속국 ${v.length}곳: ${v.map(esc).join(' · ')}`:'')([...new Set(G.regions.map(r=>r.owner))].filter(n=>n&&n!==G.player&&n!=='중립'&&servesUs(n)))}`} · 우리 고을 ${regionsOf(G.player).length}/${G.regions.length}</div></div>`;
   side.innerHTML=h;renderLegend();MV.domain=[...myDomain()];
@@ -498,7 +498,7 @@ function orderDialog(){const od=G.order;if(!od)return;const K=ORDER_KINDS[od.kin
   ask('📜 받은 명령',`<div class="nd-head">${by?portraitHTML(by,56):''}<div><b>${by?esc(by.name):''}</b>${by&&by.king?' (왕)':' (태수)'}의 명령</div></div><p><b>${esc(R(od.rid).displayName)}</b>의 ${K.name}${od.key==='troops'?'를':'을'} ${od.key==='troops'?fmt(od.goal)+'명 늘려라':'+'+od.goal+' 올려라'} — 지금 ${od.key==='troops'?fmt(Math.round(got))+'명':'+'+(Math.round(got*10)/10)}</p><p class="small muted">하는 법: ${K.how} · 기한 ${Math.max(0,od.until-G.turn)}달 남음. 해내면 공적 +3·명성·왕의 신임이 오르고, 못 하면 신임이 떨어집니다.</p>`,[{label:'확인',value:1,cls:'primary'}]);}
 // 달이 바뀔 때 받은 명령·결과 알림
 async function orderFlow(){const list=(G.orderNews||[]).splice(0);for(const n of list){const by=OFF(n.by);if(n.kind==='new'&&n.od){await orderAccept(n);continue;}
-  await ask(n.kind==='late'?'📜 기한 초과':n.kind==='new'?'📜 왕의 명령':n.kind==='done'?'📜 명령 완료':'📜 명령 실패',n.d?orderResHTML(n,by):`<div class="nd-head">${by?portraitHTML(by,56):''}<div class="od-msg">${esc(n.msg)}</div></div>${n.kind==='new'?`<p class="small muted">하는 법: ${ORDER_KINDS[n.od.kind].how} · 화면 오른쪽 위에서 진행을 볼 수 있습니다. 해내면 공적·명성·신임이 오릅니다.</p>`:''}`,[{label:'확인',value:1,cls:'primary'}]);}if(list.length)refreshAll();}
+  await ask(n.kind==='late'?'📜 기한 초과':n.kind==='new'?'📜 왕의 명령':n.kind==='done'?'📜 명령 완료':'📜 명령 실패',n.d?orderResHTML(n,by):`<div class="nd-head">${by?portraitHTML(by,56):''}<div class="od-msg">${esc(n.msg)}</div></div>${n.kind==='new'?`<p class="small muted">하는 법: ${ORDER_KINDS[n.od.kind].how} · 화면 위쪽 「📜 명령」에서 진행을 볼 수 있습니다. 해내면 공적·명성·신임이 오릅니다.</p>`:''}`,[{label:'확인',value:1,cls:'primary'}]);}if(list.length)refreshAll();}
 // ---------- 움직일 수 없는 방랑군: 몇 초 뒤 저절로 다음 달로 ----------
 function stuckCheck(){const bar=$('stuck-bar');const why=G&&!G.over&&UI.screen==='strategy'?wStuck():'';
   if(!why||UI.stuckOff===G.turn){if(bar)bar.remove();clearInterval(UI.stuckT);UI.stuckT=null;return;}
@@ -929,7 +929,7 @@ function _renderPlace(){
     if(c==='court'){const cap=G.nations[G.player].capital===r.id;h+=`<div class="cmd court"><h4>${cap?'왕의 집무실':'관청 집무실'}</h4><div class="court-grid">
       ${courtBtns(r)}</div>
       <div class="line small" style="margin-top:8px;flex-wrap:wrap;gap:4px"><span class="muted">행동력을 다 쓰면</span>${[['ask','넘기기 전에 묻기'],['auto','다음 달로 자동 진행'],['never','이달에 머물기']].map(([k,l])=>`<button class="small ${(G.apAuto||'ask')===k?'primary':''}" onclick="G.apAuto='${k}';refreshAll()">${l}</button>`).join('')}</div></div>`;continue;}
-    if(c==='tax'&&G.nations[G.player].capital===r.id&&isKing())h+=`<div class="cmd"><h4>세율 (나라 전체)</h4><p>세율이 높으면 세금 수입이 늘고 민심이 매달 떨어집니다. 세율을 낮추면 민심이 오릅니다.</p>${taxHTML()}</div>
+    if(c==='tax'&&G.nations[G.player].capital===r.id&&isKing())h+=`<div class="cmd"><h4>🏯 도읍의 기틀</h4><p>기틀을 하나 골라 다섯 단계까지 다집니다. ${cfTag(r)||'<b>아직 정하지 않았습니다.</b>'}</p><button class="primary" onclick="cfDialog()">기틀 보기</button></div><div class="cmd"><h4>세율 (나라 전체)</h4><p>세율이 높으면 세금 수입이 늘고 민심이 매달 떨어집니다. 세율을 낮추면 민심이 오릅니다.</p>${taxHTML()}</div>
       <div class="cmd"><h4>🐎 도읍 자동 보급</h4><p>금전과 식량은 고을마다 따로 보관하며, 세금의 2할은 도읍에 보냅니다. 자동 보급을 켜면 도읍에서 부족한 급료와 군량을 보내고, 창고가 거의 빈 고을에는 내정에 쓸 금전도 최대 120까지 보냅니다. 도읍에는 최소 500을 남기며 식량은 수송 중 4분의 1이 줄어듭니다. 자동 보급을 끄면 직접 수송해야 합니다.</p>
         <div class="line"><button onclick="G.autoSupply=true;refreshAll()" ${G.autoSupply!==false?'class="primary"':''}>켜기</button><button onclick="G.autoSupply=false;refreshAll()" ${G.autoSupply===false?'class="primary"':''}>끄기 (고을마다 직접)</button></div></div>`;
     if(c==='governor'){const offs=officersOf(G.player).filter(o=>o.location===r.id);
@@ -997,8 +997,8 @@ function setTax(v){G.nations[G.player].tax=v;toast(`세율을 ${taxPct(v)}% (${t
 // 태수 임명: 왕은 우리 고을 어디든, 어느 인물이든 (다른 고을의 인물이면 그리로 보내고, 닿으면 자리를 맡는다)
 function govHTML(r){const regs=regionsOf(G.player).sort((a,b)=>(b.id===r.id)-(a.id===r.id)||a.displayName.localeCompare(b.displayName,'ko'));const t=R(UI.govTarget&&R(UI.govTarget).owner===G.player?UI.govTarget:r.id);
   const gv=t.governor?OFF(t.governor):null,pend=t.govPending?OFF(t.govPending):null;
-  const offs=officersOf(G.player).filter(o=>!o.king&&!o.marching).sort((a,b)=>(b.location===t.id)-(a.location===t.id)||ST(b,'pol')-ST(a,'pol'));
-  const lbl=o=>`${esc(o.name)} (정치 ${ST(o,'pol')}${effSkills(o).filter(isCivil).length?' · '+effSkills(o).filter(isCivil).map(k=>SKILLS[k].icon+SKILLS[k].name).join(''):''}) — ${o.location===t.id?'이 고을':'→ '+esc(R(o.location).displayName)+'에서 부임'}${o.busy?' · 일하는 중':''}`;
+  const offs=officersOf(G.player).filter(o=>(!o.king||o.id===G.me)&&!o.marching).sort((a,b)=>(b.location===t.id)-(a.location===t.id)||ST(b,'pol')-ST(a,'pol'));
+  const lbl=o=>`${o.king?'👑 나 · ':''}${esc(o.name)} (정치 ${ST(o,'pol')}${effSkills(o).filter(isCivil).length?' · '+effSkills(o).filter(isCivil).map(k=>SKILLS[k].icon+SKILLS[k].name).join(''):''}) — ${o.location===t.id?'이 고을':'→ '+esc(R(o.location).displayName)+'에서 부임'}${o.busy?' · 일하는 중':''}`;
   return `<div class="gov-box"><div class="line"><span class="small muted">고을</span><select id="gov-reg" onchange="UI.govTarget=+this.value;renderPlace()">${regs.map(x=>`<option value="${x.id}" ${x.id===t.id?'selected':''}>${esc(x.displayName)}${x.id===r.id?' (여기)':''} — 태수 ${x.governor&&OFF(x.governor)?esc(OFF(x.governor).name):'없음'}</option>`).join('')}</select><button class="small" onclick="UI.pickOnMap({valid:regionsOf(G.player).map(x=>x.id),title:'태수를 임명할 고을을 누르세요',color:'#ffd54a',onPick:id=>{UI.govTarget=id;goCourt();},onCancel:()=>goCourt()})">🗺 지도에서 선택</button></div>
     <p class="small" style="margin:6px 0">지금 태수: <b style="color:#ffe9a8">${gv?esc(gv.name):'없음'}</b>${pend?` · <span style="color:#9fc4ff">${esc(cJo(pend.name,'이','가'))} 새 임지로 가는 중</span>`:''}</p>
     <div class="line"><select id="gov-sel">${offs.map(o=>`<option value="${o.id}" ${t.governor===o.id?'selected':''}>${lbl(o)}</option>`).join('')||'<option value="">임명할 인물 없음</option>'}</select><button class="primary" onclick="setGov(${t.id})">임명</button></div></div>`;}
@@ -1264,7 +1264,7 @@ function plotDialog(target){const r=R(target);if(r.owner===G.player)return;
       if(b.dataset.p==='spy')res=spy(G.player,e,target);
       if(b.dataset.p==='suborn')res=suborn(G.player,e,target,bribeRead('sb'));
       if(b.dataset.p==='lure')res=lureOfficer(G.player,e,+$('pl-t').value,bribeRead('lb'),$('pl-rk').value);
-      logMsg(`계략(${r.displayName}): ${res.msg}`,res.ok?'big':'');toast(res.msg,3500);resSfx(res,'plot');closeModal();MV.sel=target;refreshAll();});});}
+      logMsg(`계략(${r.displayName}): ${res.msg}`,res.ok?'big':'');toast(res.msg,3500);resSfx(res,'plot');closeModal();MV.sel=target;refreshAll();slOpen('town','info');});});}
 // 뇌물 고르기: 금전·비단·식량·보물 (보물은 그림 단추로, 상대가 좋아하면 ♥)
 function bribeHTML(id,t){const N=G.nations[G.player],src=[...new Set(bribeItemSrc(G.player))];const opt=(a,u)=>a.map(v=>`<option value="${v}">${v?fmt(v)+u:'없음'}</option>`).join('');
   return `<div class="bribe" id="${id}-box"><div class="line" style="gap:6px;flex-wrap:wrap"><span class="small muted">뇌물</span>
@@ -1567,7 +1567,7 @@ function diploDialog(){
   if(!isKing()){toast('외교는 왕이 합니다');return;}
   const N=G.nations[G.player];
   const list=NATION_IDS.filter(n=>n!==G.player&&G.nations[n].alive);
-  modal(`<div class="modal-head"><h2>외교</h2><button class="primary" onclick="closeModal()">닫기</button></div><div class="line" style="justify-content:space-between;align-items:center"><p class="small muted" style="margin:0">정전·화친·동맹·권고는 <b>사신</b>을 보내 처리합니다. 행동력: 선물·교역·정전·화친·파기 1 · 동맹·혼인·속국 2 · 합병 3. 약조를 깨면 모든 나라의 신뢰가 떨어집니다.</p><button id="dp-map">🗺 지도에서 나라 고르기</button></div>
+  modal(`<div class="modal-head"><h2>외교</h2><button class="primary" onclick="closeModal()">닫기</button></div><div class="line" style="justify-content:space-between;align-items:center"><p class="small muted" style="margin:0">나라 사이의 일은 모두 <b>사신</b>이 직접 가서 전합니다. 보낼 사람이 없으면 왕이 몸소 갑니다. 행동력: 선물·교역·정전·화친·파기 1 · 동맹·혼인·속국 2 · 합병 3. 약조를 깨면 모든 나라의 신뢰가 떨어집니다.</p><button id="dp-map">🗺 지도에서 나라 고르기</button></div>
     <table class="grid-table"><thead><tr><th>나라</th><th>왕</th><th>관계</th><th>상태</th><th>고을</th><th>병력</th><th>외교 사정 <small>(첩보)</small></th><th></th></tr></thead><tbody>
     ${list.map(n=>{const B2=G.nations[n];const rel=Math.round(B2.relations[G.player]);const t=treaty(G.player,n);const k=kingOf(n);
       return `<tr><td><a href="#" data-nd="${n}" title="이 나라와의 외교 창"><b style="color:${NATIONS[n].color}">${n}</b></a></td><td>${k?esc(k.name):'-'}</td><td class="num" style="color:${rel>20?'#9fd68a':rel<-20?'#f2a99b':''}">${rel}</td><td>${t?treatyLabel(n)+(t==='정전'?` (${N.treaties[n].until-G.turn}개월)`:''):'전쟁 가능'}</td><td class="num">${natKnow(n).regs}</td><td class="num">${natKnow(n).men}</td><td class="small" style="max-width:190px">${(()=>{const ni=nationIntelOf(n);if(!ni)return '<span class="muted" title="고을에 첩보를 보내면 알 수 있습니다">모름</span>';const tr=Object.entries(ni.treaties).map(([b,t])=>b+' '+t);const foes=Object.entries(ni.relations).filter(([b,v])=>v<=-50&&G.nations[b]&&G.nations[b].alive&&b!=='중립').map(([b])=>b);return `${tr.length?'약조: '+tr.join(', '):'약조 없음'}${foes.length?' · 원수: '+foes.join(', '):''}${ni.marches.length?' · <b style="color:#f2a99b">출정 준비 '+[...new Set(ni.marches.map(m=>R(m.to).displayName))].join(', ')+'</b>':''} <span class="muted">(${natAge(ni)})</span>`;})()}</td>
@@ -1575,7 +1575,7 @@ function diploDialog(){
     </tbody></table>`,box=>{
       $('dp-map').onclick=diploPick;box.querySelectorAll('[data-nd]').forEach(a=>a.onclick=e=>{e.preventDefault();nationDiplo(a.dataset.nd);});
       box.querySelectorAll('button[data-n]').forEach(b=>b.onclick=async()=>{const n=b.dataset.n,k=b.dataset.k;if(k==='gift'){giftDialog2(n);return;}if(k==='trade'){tradeDialog(n);return;}if(k==='wed'){wedDialog(n);return;}if(k==='vsm'){vassalMenu(n);return;}
-        if(k==='war'){const ok=await ask('관계 파기',`${n}와(과)의 ${treaty(G.player,n)}을 깨뜨리면 다른 나라들의 신뢰도 떨어집니다. 계속할까요?`,[{label:'그만두기',value:false},{label:'관계 파기',value:true,cls:'danger'}]);if(!ok){diploDialog();return;}}
+        if(k==='war')return msCut(n,diploDialog);
         if(ENVK[k]&&n!=='중립')return envSendDialog(n,k,diploDialog);const res=diplomacy(G.player,n,k,k==='gift'?300:k==='truce'||k==='ally'?100:0);toast(res.msg,3000);resSfx(res,'deal');logMsg(res.msg,'event');refreshAll();diploDialog();});
     });
 }
@@ -1594,23 +1594,23 @@ function nationDiplo(n){const B2=G.nations[n],N=G.nations[G.player];if(!B2||!B2.
       <button data-a="trade"><span>🔁</span><b>교역 제안</b><small>금전·식량·비단 맞바꾸기</small></button>
       ${t?`<button class="danger" data-a="war"><span>${t==='속국'?'🏴':'💔'}</span><b>${t==='속국'?(lordOf(n)===G.player?'속국 내치기':'독립 선언'):'관계 파기'}</b><small>${t==='속국'?'속국 관계를 끝냄':t+'을 깸 · 신뢰 하락'}</small></button>`:`<button data-a="truce"><span>🕊</span><b>정전 제의</b><small>한 해 동안 서로 치지 않음 · 행동력 ${apOf('truce')}</small></button>`}${!t||t==='정전'?`<button data-a="peace"><span>🌿</span><b>화친</b><small>세 해 동안 싸우지 않고 사이가 좋아짐 · 행동력 ${apOf('truce')}</small></button>`:''}
       ${t!=='동맹'&&t!=='속국'?`<button data-a="ally"><span>🤝</span><b>동맹 제의</b><small>관계가 높아야 함 · 행동력 ${apOf('ally')}</small></button>`:''}<button data-a="wed"><span>💍</span><b>혼인 동맹</b><small>왕실 자녀·인재를 혼인시킴 · 행동력 ${apOf('wed')}</small></button>${vassalCards(n)}</div>
-    <p class="small muted">외교 명령마다 행동력이 다르게 듭니다 (남은 행동력 ${N.ap}).</p>
+    <p class="small muted">모두 사신이 직접 가서 전하고, 보낼 사람이 없으면 왕이 몸소 갑니다 (남은 행동력 ${N.ap}).</p>
     <div class="modal-btns"><button id="nd-map">🗺 다른 나라 고르기</button><button id="nd-list">외교 목록</button><button class="primary" onclick="closeModal()">닫기</button></div>`,box=>{
     $('nd-map').onclick=diploPick;$('nd-list').onclick=diploDialog;
     box.querySelectorAll('[data-a]').forEach(b=>b.onclick=async()=>{const a=b.dataset.a;if(a==='wed'){wedDialog(n);return;}if(a==='gift'){giftDialog2(n);return;}if(a==='trade'){tradeDialog(n);return;}
-      if(a==='war'){const ok=await ask('관계 파기',`${n}와(과)의 ${treaty(G.player,n)}을 깨뜨리면 다른 나라들의 신뢰도 떨어집니다. 계속할까요?`,[{label:'그만두기',value:false},{label:'관계 파기',value:true,cls:'danger'}]);if(!ok){nationDiplo(n);return;}}
+      if(a==='war')return msCut(n,()=>nationDiplo(n));
       if(ENVK[a])return envSendDialog(n,a);const res=diplomacy(G.player,n,a,a==='truce'||a==='ally'?100:0);toast(res.msg,3000);resSfx(res,'deal');logMsg(res.msg,'event');refreshAll();nationDiplo(n);});});}
 // 교역: 내가 줄 것과 받을 것을 정하면 상대가 받아들일지 미리 보여 준다
 function tradeDialog(n){const N=G.nations[G.player],B2=G.nations[n],cap=capOf(G.player),tc=capOf(n);if(!cap||!tc){toast('도읍이 없어 교역할 수 없습니다');return;}
   const myG=Math.floor(at(cap.id,()=>N.gold)),myF=Math.floor(at(cap.id,()=>N.food)),K=tradeKnow(n),fw=K.fw,st=K.st,unk=k=>!st||st[k]==null,can=(k,guess)=>unk(k)?guess:Math.floor(st[k]*.6);// 상대 창고는 첩보로 아는 만큼만
   const row=(id,label,max,step,q)=>`<div class="slider-row"><span>${label}</span><input type="range" min="0" max="${Math.max(0,max)}" step="${step}" value="0" id="${id}"><input type="number" class="tr-num" min="0" max="${Math.max(0,max)}" step="${step}" value="0" data-for="${id}"><span class="muted small">/ ${q?'모름':fmt(Math.max(0,max))}</span></div>`;
-  const kn=K.lv==='live'?'<p class="tr-know ok">🤫 내통자가 창고 사정을 알려 줍니다.</p>':K.lv==='report'?`<p class="tr-know">🕵 ${K.age?K.age+'달 전':'이번 달'} 첩보에서 본 창고입니다. 그새 달라졌을 수 있고, 모자라면 행동력만 쓰고 거절당합니다.</p>`:`<p class="tr-know none">❔ ${n}의 창고 사정을 모릅니다. 첩보를 보내면 6달 동안 내줄 수 있는 양이 보입니다. 상대에게 없는 만큼 달라고 하면 행동력만 쓰고 거절당합니다.</p>`;
-  modal(`<h2>🔁 ${cJo(n,'과','와')} 교역</h2><p class="small muted">도읍 창고끼리 주고받습니다 (행동력 1). 상대에게 넉넉히 쳐 줘야 받아들입니다.</p>
+  const kn=K.lv==='live'?'<p class="tr-know ok">🤫 내통자가 창고 사정을 알려 줍니다.</p>':K.lv==='report'?`<p class="tr-know">🕵 ${K.age?K.age+'달 전':'이번 달'} 첩보에서 본 창고입니다. 그새 달라졌을 수 있고, 모자라면 사신이 헛걸음합니다.</p>`:`<p class="tr-know none">❔ ${n}의 창고 사정을 모릅니다. 첩보를 보내면 6달 동안 내줄 수 있는 양이 보입니다. 상대에게 없는 만큼 달라고 하면 사신이 헛걸음합니다.</p>`;
+  modal(`<h2>🔁 ${cJo(n,'과','와')} 교역</h2><p class="small muted">사신이 도읍 창고에서 싣고 가 건네고, 받은 것은 돌아올 때 가져옵니다 (행동력 1). 상대에게 넉넉히 쳐 줘야 받아들입니다.</p>
     <div class="det-cols"><div><h4>📤 우리가 줄 것 <span class="small muted">${esc(cap.displayName)} 창고</span></h4>${row('tg-gold','💰 금전',myG,10)}${row('tg-food','🌾 식량',myF,50)}${(N.silk||0)>0?row('tg-silk','🧵 비단',Math.floor(N.silk||0),1):''}</div>
       <div><h4>📥 받을 것 <span class="small muted">${st?`${cJo(n,'이','가')} 내줄 수 있는 만큼`:'얼마나 있는지 모름'}</span></h4>${row('tw-gold','💰 금전',can('gold',1000),10,unk('gold'))}${row('tw-food','🌾 식량',can('food',5000),50,unk('food'))}${unk('silk')||st.silk>1?row('tw-silk','🧵 비단',can('silk',50),1,unk('silk')):''}</div></div>${kn}
     <div class="line" style="margin-top:6px;gap:6px;flex-wrap:wrap"><span class="small muted">빠른 제안</span><button class="small" data-q="f2g">식량 → 금전 사기</button><button class="small" data-q="g2f">금전 → 식량 사기</button><button class="small" data-q="fair">상대가 받을 만큼 맞추기</button></div>
     <div class="trade-odds" id="tr-odds"></div>
-    <div class="modal-btns"><button id="tr-back">돌아가기</button><button class="primary" id="tr-go" ${N.ap<=0?'disabled':''}>제안하기 (행동력 1)</button></div>`,box=>{
+    <div class="modal-btns"><button id="tr-back">돌아가기</button><button class="primary" id="tr-go" ${N.ap<=0?'disabled':''}>📜 사신 고르기</button></div>`,box=>{
     const v=id=>{const e=$(id);return e?+e.value:0;},set=(id,x)=>{const e=$(id);if(!e)return;e.value=Math.max(0,Math.min(+e.max,Math.round(x/(+e.step||1))*(+e.step||1)));const nb=box.querySelector(`[data-for="${id}"]`);if(nb)nb.value=e.value;};
     const get=()=>({give:{gold:v('tg-gold'),food:v('tg-food'),silk:v('tg-silk')},want:{gold:v('tw-gold'),food:v('tw-food'),silk:v('tw-silk')}});
     const upd=()=>{const {give,want}=get();const o=tradeOdds(n,give,want,fw),empty=!Object.values(give).some(Boolean)&&!Object.values(want).some(Boolean);
@@ -1627,16 +1627,17 @@ function tradeDialog(n){const N=G.nations[G.player],B2=G.nations[n],cap=capOf(G.
     box.querySelector('[data-q="fair"]').onclick=()=>{const {give,want}=get();const rel=B2.relations[G.player]||0,need=Object.entries(want).reduce((a,[k,x])=>a+tradeWorth(n,k,x,fw),0)*(1.12-rel/500)*1.02,have=Object.entries(give).reduce((a,[k,x])=>a+tradeWorth(n,k,x,fw),0);
       if(need>have)set('tg-gold',v('tg-gold')+(need-have)+5);upd();};
     $('tr-back').onclick=()=>nationDiplo(n);
-    $('tr-go').onclick=()=>{const {give,want}=get();const res=tradeNation(n,give,want);toast(res.msg,3500);resSfx(res,'deal');if(res.ok||res.used)logMsg(res.msg,'event');refreshAll();if(res.ok||res.used)nationDiplo(n);};upd();});}
+    $('tr-go').onclick=()=>{const {give,want}=get();if(!msAny(give)&&!msAny(want))return toast('주고받을 것을 정하세요');if(K.lv==='live'&&!msStock(n,want))return toast(`${cJo(n,'이','가')} 그만큼 내줄 여유가 없습니다`,3500);UI.trKeep={n,give,want};msAsk(n,'trade',{give,want},()=>tradeDialog(n));};
+    if(UI.trKeep&&UI.trKeep.n===n){for(const [p,o] of [['tg',UI.trKeep.give],['tw',UI.trKeep.want]])for(const k in o){const e=$(p+'-'+k);if(!e)continue;if(p==='tw'&&unk(k)&&o[k]>+e.max)e.max=o[k];set(p+'-'+k,o[k]);}UI.trKeep=null;}upd();});}
 // 선물 고르기: 보낼 것만 더한다
-function giftDialog2(n){const N=G.nations[G.player],cap=capOf(G.player);const popMax=cap?Math.floor(cap.pop*.1/100)*100:0;
+function giftDialog2(n){const N=G.nations[G.player],cap=capOf(G.player),cg=cap?Math.floor(at(cap.id,()=>N.gold)):0,cf=cap?Math.floor(at(cap.id,()=>N.food)):0;const popMax=cap?Math.floor(cap.pop*.1/100)*100:0;
   const row=(key,label,max,step)=>`<div class="slider-row add-row" data-row="${key}" hidden><span>${label}</span><input type="range" min="0" max="${max}" step="${step}" value="0" data-gx="${key}"><b>0</b><span class="muted small">/ ${fmt(max)}</span><button class="x" data-rm="${key}">✕</button></div>`;
-  const items=[['gold','💰 금전',Math.max(0,N.gold),50],['food','🌾 식량',Math.max(0,N.food),100],['pop','👪 백성',popMax,100],['silk','🧵 비단',Math.floor(N.silk||0),1]].filter(x=>x[2]>0);
-  modal(`<h2>🎁 ${n}에 선물</h2><p class="small muted">행동력 1. 금전·식량·백성·비단을 보냅니다. 굶주린 나라는 식량을 더 반깁니다. 지금 관계 ${Math.round(G.nations[n].relations[G.player]||0)}</p>
+  const items=[['gold','💰 금전',Math.max(0,cg),50],['food','🌾 식량',Math.max(0,cf),100],['pop','👪 백성',popMax,100],['silk','🧵 비단',Math.floor(N.silk||0),1]].filter(x=>x[2]>0);
+  modal(`<h2>🎁 ${n}에 선물</h2><p class="small muted">사신이 도읍 창고의 금전·식량·비단과 백성을 데리고 갑니다 (행동력 1). 닿은 달에 사이가 좋아집니다. 굶주린 나라는 식량을 더 반깁니다. 지금 관계 ${Math.round(G.nations[n].relations[G.player]||0)}</p>
     <div class="add-bar"><span class="small muted">＋ 보낼 것</span>${items.map(x=>`<button data-add="${x[0]}">${x[1]}</button>`).join('')}</div>${items.map(x=>row(...x)).join('')}
-    <div class="modal-btns"><button id="gf-back">돌아가기</button><button class="primary" id="gf-go" ${N.ap<=0?'disabled':''}>보내기</button></div>`,box=>{
+    <div class="modal-btns"><button id="gf-back">돌아가기</button><button class="primary" id="gf-go" ${N.ap<=0?'disabled':''}>📜 사신 고르기</button></div>`,box=>{
     const upd=()=>box.querySelectorAll('input[type=range]').forEach(s=>s.nextElementSibling.textContent=fmt(s.value));box.querySelectorAll('input[type=range]').forEach(s=>s.oninput=upd);bindAddRows(box,upd);
-    $('gf-back').onclick=diploDialog;$('gf-go').onclick=()=>{const g={};box.querySelectorAll('input[data-gx]').forEach(s=>g[s.dataset.gx]=+s.value);const res=giftNation(G.player,n,g);toast(res.msg,3200);resSfx(res,'gift');if(res.ok){logMsg(res.msg,'event');refreshAll();diploDialog();}};});}
+    $('gf-back').onclick=diploDialog;$('gf-go').onclick=()=>{const g={};box.querySelectorAll('input[data-gx]').forEach(s=>g[s.dataset.gx]=+s.value);if(realNation(n)){if(!msAny(g))return toast('보낼 것을 고르세요');return msAsk(n,'gift',{give:g},()=>giftDialog2(n));}const res=giftNation(G.player,n,g);toast(res.msg,3200);resSfx(res,'gift');if(res.ok){logMsg(res.msg,'event');refreshAll();diploDialog();}};});}
 // ---------- 보고·저장 ----------
 function logDialog(){modal(`<h2>보고</h2><div class="report-list">${G.log.map(l=>`<div class="log-${l.kind}"><span class="muted small">${logT(l.t)}</span> ${esc(l.s)}</div>`).join('')}</div><div class="modal-btns"><button class="primary" onclick="closeModal()">닫기</button></div>`);}
 function goTitle(){closeModal();homeAsk();}// 묻기는 home.js
@@ -2572,7 +2573,7 @@ function squadMergeChecked(rid,k){const s=(UI.sqChk&&UI.sqChk[rid+'|'+k])||new S
 
 /* 오른쪽 판: 남의 고을을 골랐을 때 그 나라와의 외교 */
 function sideDiploHTML(n){const B2=G.nations[n];
-  if(n==='중립'||!B2||!B2.alive||!realNation(n))return `<div class="card"><h3>🏞 빈 땅 (호족)</h3><div class="small muted">어느 나라에도 속하지 않은 땅입니다. 군대를 보내 차지하거나, 방랑군이면 거병할 수 있습니다.</div></div>`;
+  if(n==='중립'||!B2||!B2.alive||!realNation(n))return `<div class="card sd-empty"><h3>🏞 빈 땅 (호족)</h3><div class="small muted">어느 나라에도 속하지 않은 땅입니다. 군대를 보내 차지하거나, 방랑군이면 거병할 수 있습니다.</div></div>`;
   const rel=Math.round(B2.relations[G.player]||0),t=treaty(G.player,n),k=kingOf(n),col=NATIONS[n]?NATIONS[n].color:'#ccc',king=isKing();
   const tl=t?(typeof treatyLabel==='function'?treatyLabel(n):t)+(t==='정전'?` (${G.nations[G.player].treaties[n].until-G.turn}달)`:''):'전쟁 가능';
   const btn=(a,ic,t2,cls='')=>`<button class="small${cls?' '+cls:''}" data-sd="${a}" ${king?'':'disabled'}>${ic} ${t2}</button>`;
@@ -2586,7 +2587,7 @@ function sideDiploHTML(n){const B2=G.nations[n];
       <div class="small">${natKnow(n).line}</div>
       <div class="small">관계 <b style="color:${rel>=30?'#9fd68a':rel<=-30?'#ff9a8a':'#e8d3a6'}">${rel}</b> · <b style="color:#9fc4ff">${tl}</b></div></div></div>
     <div class="btnrow sd-acts">${acts}</div>
-    <div class="small muted">${king?`정전·화친·동맹·권고는 사신을 보내 처리합니다 (남은 행동력 ${G.nations[G.player].ap}).`:`외교는 왕이 합니다. <a href="#" onclick="envVolDialog('${n}');return false">📜 사신을 자청하기</a> ·`} <a href="#" onclick="nationDiplo('${n}');return false">자세히 ▸</a></div></div>`;}
+    <div class="small muted">${king?`모두 사신이 직접 가서 전합니다 (남은 행동력 ${G.nations[G.player].ap}).`:`외교는 왕이 합니다. <a href="#" onclick="envVolDialog('${n}');return false">📜 사신을 자청하기</a> ·`} <a href="#" onclick="nationDiplo('${n}');return false">자세히 ▸</a></div></div>`;}
 async function sideDiploDo(n,a){if(a==='gift'){giftDialog2(n);return;}if(a==='trade'){tradeDialog(n);return;}
-  if(a==='war'){const t=treaty(G.player,n);const ok=await ask(t==='속국'?'속국 관계 끝내기':'관계 파기',t==='속국'?`${n}와(과)의 속국 관계를 끝냅니다. 계속할까요?`:`${n}와(과)의 ${t}을 깨뜨리면 다른 나라들의 신뢰도 떨어집니다. 계속할까요?`,[{label:'그만두기',value:false},{label:'끊는다',value:true,cls:'danger'}]);if(!ok)return;}
+  if(a==='war')return msCut(n,closeModal);
   if(ENVK[a])return envSendDialog(n,a,closeModal);const res=diplomacy(G.player,n,a,a==='truce'||a==='ally'?100:0);toast(res.msg,3000);resSfx(res,'deal');logMsg(res.msg,'event');refreshAll();}

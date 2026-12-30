@@ -33,6 +33,11 @@ let SV_RON=new Set(),SV_G=null;const svRon=()=>{if(!G)return;if(SV_G!==G.officer
   const _ra=refreshAll;refreshAll=function(){try{svRon();}catch(e){}return _ra.apply(this,arguments);};
   // 재야에서 불러온 사람: 재야 시절(또는 예전에 섬기던 나라)까지 잇는다
   const _no=newOfficer;newOfficer=function(){const o=_no.apply(this,arguments);try{if(G.svcOn&&o&&SV_RON.has(o.name)){const q=G.officers.find(x=>x!==o&&x.name===o.name&&x.status==='ronin'&&x.svc);o.svc=[...(q?svRead(q):[[null,1,'재야',0]]),[G.year,G.month,o.nation,svKing(o)]];}}catch(e){console.error(e);}return o;};
+  // 재야로 떠났던 사람이 다시 벼슬하면 같은 사람이다: 원한·친분·피붙이·의형제를 그대로 잇는다
+  const _nr=newOfficer;newOfficer=function(){const o=_nr.apply(this,arguments);try{if(o&&SV_RON.has(o.name)){const q=G.officers.find(x=>x!==o&&x.name===o.name&&x.status==='ronin');if(q)svSame(q,o);}}catch(e){console.error(e);}return o;};
+  function svSame(q,o){for(const M of [G.feuds,G.bonds])for(const k in M||{}){const [x,y]=k.split('-').map(Number);if(x!==q.id&&y!==q.id)continue;const z=x===q.id?y:x,v=M[k];delete M[k];if(z!==o.id){const n=bondKey(o.id,z);M[n]=Math.max(M[n]||0,v);}}
+    for(const p of ['kin','sworn']){const L=(q[p]||[]).filter(i=>i!==o.id);if(!L.length)continue;o[p]=[...new Set([...(o[p]||[]),...L])];for(const i of L){const z=OFF(i);if(z&&z[p])z[p]=[...new Set(z[p].map(j=>j===q.id?o.id:j))].filter(j=>j!==z.id);}q[p]=[];}
+    if(q.swV&&!o.swV)o.swV=q.swV;for(const p of ['spouse','consorts','children','clan','fem','face','fv'])if(q[p]!=null&&(o[p]==null||Array.isArray(o[p])&&!o[p].length))o[p]=q[p];for(const f of G.officers){for(const c of f.children||[])if(c.id===q.id)c.id=o.id;for(const w of [f.spouse,...(f.consorts||[])])if(w){if(w.from===q.id)w.from=o.id;if(w.gid===q.id)w.gid=o.id;}}q.children=[];q.spouse=null;q.consorts=[];q.status='gone';}
   const _hf=hidFree;hidFree=function(k){const h=G.hid[k],by=h.by,o=_hf.apply(this,arguments);try{const [A,y]=SV_JAIL[k]||[[],null];o.svc=[...A.map(e=>[e[0],1,e[1],e[2]||0]),[y,1,'옥:'+by,0],[G.year,G.month,o.nation,0]];}catch(e){console.error(e);}return o;};}
 /* ---------- 보여 주기 ---------- */
 const svY=y=>y<=0?yrBC(y)+'년':y+'년';
@@ -40,8 +45,14 @@ function svRows(o){const L=svRead(o),out=[];L.forEach((e,i)=>{if(e[2]==null)retu
     const t=!i&&nx&&(!a||e[4]&&nx[0]===e[0])?`~ ${b}`:nx&&a===b?(a==='?'?'때를 모름':a):`${a} ~ ${b}`;out.push({t,n:jail?(n==='중립'?'호족들':nationName(n)||n)+'의 옥에 갇힘':nationName(n)||n,c:(NATIONS[n]||{}).color||'#8a8f86',k:!!e[3],jail,now:!nx,end:nx&&nx[2]==null});});return out;}
 function svHTML(o){const R0=svRows(o),cp=o.status==='captive'&&o.captor;return `<b class="sv-h">${esc(o.name)}의 소속 이력</b>${R0.map(r=>`<div class="sv-r${r.now?' now':''}"><span class="sv-t">${esc(r.t)}</span><i style="background:${r.jail?'#6a5a48':r.c}"></i><span>${r.jail?'⛓ ':''}${esc(r.n)}${r.k?' <em>왕</em>':''}${r.end?' <small>세상을 떠남</small>':''}</span></div>`).join('')||'<div class="sv-r">남은 기록이 없습니다</div>'}${cp?`<small class="sv-c">⛓ 지금 ${esc(cp==='중립'?'호족들':nationName(cp)||cp)}에 사로잡혀 있음</small>`:''}`;}
 const svTag=o=>`<span class="sv-tag" data-svc="${o.id}" tabindex="0">${esc(o.status==='ronin'?'재야':nationName(o.nation)||o.nation||'재야')}</span>`;
+// 세상을 떠난 사람: 언제, 몇 살에, 왜 (드러나지 않은 배후는 적지 않는다)
+const deadWhen=o=>{const d=o.died,a=d&&d.a!=null?d.a:o.age;return `${d&&d.y!=null?svY(d.y)+(d.m?` ${d.m}월`:'')+', ':''}${a}세`;};
+const deadWhy=o=>(o.died&&o.died.why||o.silWhy||'세상을 떠났다').replace(/^(\S+)에 사로잡혀/,(m,n)=>(nationName(n)||n)+'에 사로잡혀');
+const deadBy=o=>{const s=o.slain;if(!s)return '';const a=s.o&&s.a&&OFF(s.a);return a?`배후: ${nationName(a.nation)||a.nation}의 ${a.name}`:'배후는 알 수 없다';};
+const deadHTML=o=>`<b class="sv-h">🕯 ${esc(o.name)}</b><div>${esc(deadWhen(o))}에 세상을 떠남</div><div class="dd-w">${esc(deadWhy(o))}</div>${deadBy(o)?`<small>${esc(deadBy(o))}</small>`:''}`;
+const SV_SEL='[data-svc],[data-dead]';
 function svHide(){const b=$('sv-pop');if(b)b.remove();}
-function svShow(el){svHide();const o=OFF(+el.dataset.svc);if(!o)return;const b=document.createElement('div');b.id='sv-pop';b.innerHTML=svHTML(o);document.body.appendChild(b);const r=el.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight;b.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';b.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px';}
-document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest('[data-svc]');if(t)svShow(t);else svHide();});
-document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest('[data-svc]');if(t&&t.matches(':focus-visible'))svShow(t);});
-document.addEventListener('focusout',svHide);document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest('[data-svc]');if(t)svShow(t);else svHide();},true);document.addEventListener('wheel',svHide,{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')svHide();},true);
+function svShow(el){svHide();const dd=el.dataset.dead,o=OFF(+(dd||el.dataset.svc));if(!o)return;const b=document.createElement('div');b.id='sv-pop';if(dd)b.className='dd';b.innerHTML=dd?deadHTML(o):svHTML(o);document.body.appendChild(b);const r=el.getBoundingClientRect(),w=b.offsetWidth,h=b.offsetHeight;b.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left))+'px';b.style.top=(r.bottom+6+h>innerHeight?Math.max(8,r.top-h-6):r.bottom+6)+'px';}
+document.addEventListener('mouseover',e=>{const t=e.target.closest&&e.target.closest(SV_SEL);if(t)svShow(t);else svHide();});
+document.addEventListener('focusin',e=>{const t=e.target.closest&&e.target.closest(SV_SEL);if(t&&t.matches(':focus-visible'))svShow(t);});
+document.addEventListener('focusout',svHide);document.addEventListener('click',e=>{const t=e.target.closest&&e.target.closest(SV_SEL);if(t)svShow(t);else svHide();},true);document.addEventListener('wheel',svHide,{passive:true});document.addEventListener('keydown',e=>{if(e.key==='Escape')svHide();},true);

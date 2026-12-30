@@ -114,7 +114,7 @@ function wedMonthly(){for(const M of wedsOf()){if(!wedLive(M))continue;const g=O
     let broke=false;if(M.truce&&treaty(M.home,M.host)==='정전'&&Math.random()<.4){delete H.treaties[M.home];delete Hm.treaties[M.host];broke=true;}
     if(mine)logTo([M.host,M.home],`🏃 ${wJo(g.name,'이','가')} ${M.host}의 혼인 생활을 견디지 못하고 ${wRo(M.home)} 도망쳐 돌아왔다! ${M.host}가 모욕으로 여겨 관계가 크게 나빠졌다 (−25)${broke?' · 정전도 깨졌다':''}.`,'war');continue;}
   // 시름시름 앓다 세상을 떠남
-  if(M.mood<12&&x<.015){M.state='dead';g.status='dead';const r0=R(g.location);if(r0&&r0.governor===g.id)r0.governor=null;if(typeof kinMourn==='function')kinMourn(g,M.host,25);
+  if(M.mood<12&&x<.015){M.state='dead';g.status='dead';g.died={t:G.turn,y:G.year,m:G.month,a:g.age,why:`시집간 ${M.host}에서 세상을 떠났다`,by:null};const r0=R(g.location);if(r0&&r0.governor===g.id)r0.governor=null;if(typeof kinMourn==='function')kinMourn(g,M.host,25);
     if(Hm&&Hm.alive)Hm.relations[M.host]=clampN((Hm.relations[M.host]||0)-15,-100,100);
     if(mine)logTo([M.host,M.home],`🕯 ${M.host}에 시집·장가간 ${wJo(g.name,'이','가')} 시름시름 앓다 세상을 떠났다. ${M.home}가 ${wJo(M.host,'을','를')} 원망한다 (−15).`,'war');}}}
 /* ---------- 플레이어가 혼인 사이를 돌보기 ---------- */
@@ -154,7 +154,7 @@ function wedDialog(t){const n=G.player;if(!isKing())return toast('혼인 동맹�
     <div class="det-cols"><div><h4>우리 쪽 ${W.side==='n'?'(건너갈 사람)':'(맞을 짝)'}</h4><div class="ev-pick wd-col">${list(oursL,W.ours,'wd-o')}</div></div>
       <div><h4>${t} 쪽 ${W.side==='t'?'(건너올 사람)':'(맞을 짝)'}</h4><div class="ev-pick wd-col">${list(theirsL,W.theirs,'wd-t')}</div></div></div>
     ${prev}
-    <div class="line"><button class="primary" id="wd-go" ${O&&T?'':'disabled'}>💍 혼담 넣기</button><button onclick="nationDiplo('${t}')">뒤로</button></div>
+    <div class="line"><button class="primary" id="wd-go" ${O&&T?'':'disabled'}>📜 사신 고르기</button><button onclick="nationDiplo('${t}')">뒤로</button></div>
     ${mine.length?`<h4>지금 맺어진 혼인</h4><div class="wd-list">${mine.map(M=>{const g=OFF(M.guest);const out=M.home===n;
       return `<div class="wd-m"><div><b>${esc(g.name)}</b> <small class="muted">${M.home} → ${M.host} · 짝 ${esc(M.pName)} · ${G.turn-M.turn}달째${M.kids?` · 아이 ${M.kids}`:''}</small><br><small>만족 <b>${wedMoodWord(M.mood)}</b> (${Math.round(M.mood)}) · ${wedTieWord(M.tie)} (${Math.round(M.tie)})${M.watch>G.turn?' · 감시 중':''}</small></div>
         <div class="line">${out?`<button class="small" data-wc="letter" data-id="${M.id}">✉ 안부·선물 (금전 100)</button><button class="small danger" data-wc="recall" data-id="${M.id}">불러들이기</button>`:`<button class="small" data-wc="kind" data-id="${M.id}">극진히 대접 (금전 150)</button><button class="small" data-wc="watch" data-id="${M.id}">몰래 지켜보기</button>`}</div></div>`;}).join('')}</div>`:''}`,box=>{
@@ -162,13 +162,7 @@ function wedDialog(t){const n=G.player;if(!isKing())return toast('혼인 동맹�
     box.querySelector('#wd-dw').onchange=e=>{W.dowry=+e.target.value;wedDialog(t);};
     box.querySelectorAll('input[name="wd-o"]').forEach(r=>r.onchange=()=>{W.ours=r.value;wedDialog(t);});box.querySelectorAll('input[name="wd-t"]').forEach(r=>r.onchange=()=>{W.theirs=r.value;wedDialog(t);});
     box.querySelectorAll('[data-wc]').forEach(b=>b.onclick=()=>{const res=wedCare(+b.dataset.id,b.dataset.wc);toast(res.msg,3500);refreshAll();wedDialog(t);});
-    box.querySelector('#wd-go').onclick=()=>{const N=G.nations[n];if(usesAP(n)&&N.ap<(apOf('wed')))return toast('행동력이 부족합니다');
-      if(W.dowry>0){const cap=capOf(n);if(!cap||at(cap.id,()=>N.gold)<W.dowry)return toast(lackMsg('gold'));}
-      if(usesAP(n))N.ap-=(apOf('wed'));const p=wedOdds(n,t,O,T,W.side,W.dowry);
-      if(Math.random()>=p){B.relations[n]=clampN((B.relations[n]||0)-2,-100,100);const msg=`${wJo(t,'이','가')} 혼담을 거절했다. (행동력 1 씀, 예물은 그대로)`;logMsg(msg,'event');refreshAll();
-        return modal(`<h2>💍 혼담</h2><div class="ev-res">${msg}</div><div class="line"><button onclick="wedDialog('${t}')">다시</button><button onclick="closeModal()">닫기</button></div>`);}
-      const res=wedDo(n,t,O,T,W.side,W.dowry);UI.wed=null;refreshAll();
-      modal(`<h2>💍 혼인 동맹</h2><div class="ev-res">${res?res.msg:'혼인이 이뤄지지 못했습니다'}</div><div class="line"><button class="primary" onclick="wedDialog('${t}')">혼인 동맹 창</button><button onclick="closeModal()">닫기</button></div>`);};});}
+    box.querySelector('#wd-go').onclick=()=>msAsk(t,'wed',{ours:W.ours,theirs:W.theirs,side:W.side,give:{gold:W.dowry}},()=>wedDialog(t));});}
 /* ---------- 컴퓨터 나라: 서로 혼인하고, 우리에게도 혼담을 넣는다 ---------- */
 function aiWedMonth(){const ns=NATION_IDS.filter(x=>x!=='중립'&&G.nations[x]&&G.nations[x].alive&&!G.nations[x].raider&&!G.nations[x].wander&&kingOf(x)&&regionsOf(x).length);
   for(const n of ns){if(isHuman(n)||Math.random()>.04)continue;
@@ -182,7 +176,7 @@ if(typeof matchDialog==='function'){const _md=matchDialog;matchDialog=function(e
 function wedOfferDialog(ev,next){const n=ev.from,me=G.player,B=G.nations[n];const O=wedRefFrom(ev.ours),T=wedRefFrom(ev.theirs);
   const ok=B&&B.alive&&wedCands(n,ev.side==='n').some(r=>wedRefKey(r)===ev.ours)&&wedCands(me,ev.side==='t').some(r=>wedRefKey(r)===ev.theirs);if(!ok){next&&next();return;}
   const guest=ev.side==='n'?O:T,partner=ev.side==='n'?T:O,host=ev.side==='n'?me:n,home=ev.side==='n'?n:me;const m=wedMood0(guest,partner,host,home);
-  modal(`<h2>💍 ${wJo(n,'이','가')} 혼담을 넣었습니다</h2><p>${n}의 ${wJo(esc(wedRefName(O)),'과','와')} 우리 ${esc(wedRefName(T))}의 혼인을 청합니다.</p><div class="wd-pair"><div>${n} 쪽 ${wedRefLabel(O)}</div><div>우리 쪽 ${wedRefLabel(T)}</div></div><p>${ev.side==='n'?`${wJo(esc(wedRefName(O)),'이','가')} 우리 나라로 건너옵니다.`:`우리 ${wJo(esc(wedRefName(T)),'이','가')} ${wRo(n)} 건너갑니다.`}${ev.dowry?` 예물 금전 ${fmt(ev.dowry)}을 보냈습니다.`:''}</p>
+  modal(`<h2>💍 ${wJo(n,'이','가')} 혼담을 넣었습니다</h2><p>${n}의 ${wJo(esc(wedRefName(O)),'과','와')} 우리 ${esc(wedRefName(T))}의 혼인을 청합니다.</p>${envFaceHTML(envFace(ev))}<div class="wd-pair"><div>${n} 쪽 ${wedRefLabel(O)}</div><div>우리 쪽 ${wedRefLabel(T)}</div></div><p>${ev.side==='n'?`${wJo(esc(wedRefName(O)),'이','가')} 우리 나라로 건너옵니다.`:`우리 ${wJo(esc(wedRefName(T)),'이','가')} ${wRo(n)} 건너갑니다.`}${ev.dowry?` 예물 금전 ${fmt(ev.dowry)}을 보냈습니다.`:''}</p>
     <div class="ev-res small">받아들이면 관계 +${wedGain(O,T)}${!treaty(me,n)&&wedGain(O,T)>=20?` · ${wedGain(O,T)>=30?2:1}년 정전`:''} · 건너가는 사람의 첫 만족 예상 <b>${wedMoodWord(m)}</b>. 거절하면 ${n}와의 관계 −6.</div>
     <div class="modal-btns"><button id="wo-no">거절하기</button><button class="primary" id="wo-yes">받아들이기</button></div>`,box=>{
     box.querySelector('#wo-yes').onclick=()=>{const res=wedDo(n,me,O,T,ev.side,ev.dowry);if(res)toast(res.msg,4000);closeModal();refreshAll();next&&next();};

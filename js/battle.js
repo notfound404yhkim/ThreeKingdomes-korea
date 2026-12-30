@@ -2429,6 +2429,7 @@ function ctrlAttackAt(w,p){const g=B.ctrl;if(!g||g.dead)return;const q=g.sq;cons
 // foe = {name, stats, sprite, role}. 돌아오면 {won, hp, foeHp, rounds} (그만두면 null)
 async function soloDuel(r,me,foe,flip){
   const fo={id:-(1000+Math.floor(Math.random()*1e6)),nation:'재야',name:foe.name,role:foe.role||'장군',stats:{lead:50,war:60,int:40,pol:40,cha:50,...foe.stats},sprite:foe.sprite,status:'active',skills:[],items:[],loyalty:0};
+  {const same=x=>x.name===foe.name&&x.sprite===foe.sprite&&x.status!=='dead',q=G.officers.find(same),z=!q&&(G.ronin||[]).find(same);if(q)fo.asId=q.id;else if(z)fo.as={...z,status:'ronin'};}/* 얼굴은 진짜 그 사람의 것으로 (어느 화면에서나 같게) */
   const spec={region:r,npc:true,duelMode:true,weather:'clear',
     att:{nation:G.player,troops:{hunters:40,hunterb:20},drill:{},elite:{},officers:[me],train:50,gear:{},food:null,morale:70,moraleWhy:[]},
     def:{nation:'재야',troops:{hunters:30,hunterb:20},drill:{},elite:{},officers:[fo],train:50,gear:{},food:null,morale:70,moraleWhy:[]},

@@ -65,6 +65,13 @@ function prBetray(n,o,g){const K=kingOf(n),mine=isPlayer(n),gv=thGov(o),loc=o.lo
 // 컴퓨터 왕을 몰아내려는 거사
 function thCoupTry(n,o,W){const K=kingOf(n),fol=officersOf(n).filter(x=>x!==o&&x!==K&&x.status==='active'&&bondOf(o,x)>=45).length,p=clampN(.2+fol*.05+((ST(o,'war')+ST(o,'int')+ST(o,'lead'))/3-62)/110+(50-pubOf(K))/170+(W||0)/170-(typeof gdDuty==='function'&&gdDuty(K)&&gdOf(K)!==o?.12:0),.03,.75);if(Math.random()>=p)return false;
   const res=crown(n,ftOff(o.id),K,'coup');if(!res)return false;logMsg(`🗡 ${cJo(o.name,'이','가')} 군사를 이끌고 궁궐을 에워싸 ${cJo(K.name,'을','를')} 몰아내고 ${n}의 왕이 되었다!`,isPlayer(n)?'big':'war');thOust(n,K);return true;}
+// 왕위를 빼앗으면: 쫓겨난 왕과는 원수가 되고, 그 피붙이와 의형제도 앙심을 품는다
+{const _cr=crown;crown=function(n,key,old,how){const o=how==='coup'&&old,r=_cr.apply(this,arguments);if(r&&o)try{const h=kingOf(n);if(h&&h!==o&&o.status!=='dead')assassinGrief(h,o,false,assassinKin(h,o));}catch(e){console.error(e);}return r;};}
+// 모반하여 갈라서면: 버림받은 왕과 앞장선 이는 원수가 된다
+{const foe=(K,o)=>{try{if(K&&o&&K!==o&&K.status==='active'&&o.status==='active'&&o.nation!==K.nation&&feudOf(K,o)<55){feudFoe(K,o);logTo([K.nation,o.nation],`😠 ${cJo(K.name,'은','는')} 모반을 일으킨 ${cJo(o.name,'을','를')} 원수로 새겼다.`,'war');}}catch(e){console.error(e);}};
+ const _gr=governorRise;governorRise=function(r,g,old){const K=kingOf(old),x=_gr.apply(this,arguments);if(x)foe(K,g);return x;};
+ const _or=officerRebel;officerRebel=function(o){const K=o&&kingOf(o.nation),x=_or.apply(this,arguments);foe(K,o);return x;};
+ const _pr=plotRise;plotRise=function(){const p=plotOf(),K=p&&kingOf(p.nation),me=meOf(),x=_pr.apply(this,arguments);if(x&&x.ok)foe(K,me);return x;};}
 // 쫓겨난 왕은 나라를 떠난다 (사람이 맡은 왕은 신하로 남아 스스로 정한다)
 function thOust(n,K){if(!K||K.status!=='active'||K.nation!==n)return;K.loyalty=20;if(!thSeat(K.id))thQuit(n,[K],`${n}의 왕위에서 쫓겨난`);}
 

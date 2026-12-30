@@ -1,0 +1,79 @@
+/* ============================================================================
+   책사의 만류
+   - 왕이 정말 위험한 걸음을 하려 할 때(사이가 몹시 나쁜 왕과의 회맹, 왕이 몸소 가는 적국, 신하가 갇힐 위험이 큰 사신길) 책사가 까닭을 들어 말린다
+   - 고르는 것은 왕이다. 지략이 낮은 책사는 위험을 놓치기도 한다 (같은 달 같은 일에는 늘 같은 판단)
+   ============================================================================ */
+// 우리 책사 가운데 지략이 가장 높은 사람. 다른 유저가 맡은 인물은 직접 말하면 되므로 뺀다
+const advOf=n=>officersOf(n).filter(o=>o.role==='책사'&&!o.king&&o.status==='active'&&!o.travel&&!o.marching&&!o.env&&!isMeAny(o.id)&&(o.age||30)>=16).sort((a,b)=>ST(b,'int')-ST(a,'int'))[0]||null;
+const advSees=(a,key)=>nameHash(`${G.turn}|${a.id}|${key}`)%100<clampN(45+(ST(a,'int')-60)*1.6,25,98);
+const advHate=(k,n)=>Math.round((G.nations[k.nation].relations||{})[n]||0);
+// 회맹: L 함께할 왕, rid 모일 고을
+function advHm(L,rid){const n=G.player,a=advOf(n),me=meOf();if(!a||!me)return null;const bad=L.filter(k=>k&&k.nation!==n&&advHate(k,n)<=-50).sort((x,y)=>advHate(x,n)-advHate(y,n));if(!bad.length||!advSees(a,'hm'+bad[0].id))return null;const k=bad[0],r=R(rid),away=r&&r.owner!==n,w=[];
+  w.push(`${cJo(k.nation+' 왕 '+k.name,'은','는')} 우리와 사이가 몹시 나쁩니다. 권하는 잔에 무엇이 들었을지 알 수 없습니다.`);if(away)w.push(r.owner===k.nation?'더구나 그 왕의 땅으로 몸소 들어가시는 길입니다.':'남의 땅에서 만나는 자리라 우리 군사가 곁에 있을 수 없습니다.');
+  if(['sly','ambit'].includes(personaOf(k)))w.push('웃는 얼굴로 잔을 나누고 돌아서서 군사를 일으킬 사람입니다.');if(away&&!gdDuty(me))w.push('호위무사도 없이 떠나시는 것은 더욱 아니 될 일입니다.');return {a,w};}
+// 사신: o 갈 사람, t 갈 나라
+function advEnv(o,t,kind,x){const n=G.player,a=advOf(n),k=kingOf(t);if(!a||!o||!k||a===o&&!o.king)return null;const rel=advHate(k,n),w=[],who=`${t} 왕`;
+  if(o.king){const foe=G.marches.some(m=>m.nation===t&&R(m.to).owner===n),siege=G.marches.some(m=>m.nation!==n&&R(m.to).owner===n);if(rel>-40&&!siege||!advSees(a,'env'+t))return null;if(rel<=-40)w.push(`${cJo(who,'은','는')} 우리를 미워합니다. 왕께서 몸소 적의 땅에 들어가시면 나라의 목숨이 그 손에 놓입니다.`);if(foe)w.push(`${t}의 군사가 지금 우리 고을로 오고 있습니다.`);else if(siege)w.push('적군이 우리 고을로 오는 때에 왕께서 자리를 비우시면 군사들의 마음이 흔들립니다.');w.push('말 잘하는 신하를 대신 보내심이 옳습니다.');return {a,w};}
+  const j=ENVK[kind].x?msJail(o,{from:n,to:t,kind}):envJailP(o,{from:n,to:t,kind});if(j<.12||!advSees(a,'env'+t))return null;w.push(`${cJo(who,'이','가')} 사신을 곱게 돌려보낼 것 같지 않습니다. ${cJo(o.name,'이','가')} 옥에 갇히면 되찾는 데 큰 값을 치러야 합니다.`);w.push(kind==='gift'?'때를 기다리심이 좋겠습니다.':'먼저 선물을 보내 마음을 누그러뜨린 뒤에 다시 청하심이 어떻겠습니까.');return {a,w};}
+const ADV_END={loyal:'신이 목숨을 걸고 말리옵니다.',ambit:'큰일을 하실 몸을 가벼이 여기지 마소서.',warm:'부디 몸을 아끼소서.',just:'바른길이 아니면 돌아가는 것도 용기입니다.',bold:'정 가시려거든 칼부터 챙기소서!',cool:'얻을 것보다 잃을 것이 큽니다.',care:'한 번만 더 생각해 주소서.',sly:'가지 않고도 얻는 길이 있을 것입니다.'};
+const advHTML=v=>`<div class="env-face adv-f">${portraitHTML(v.a,56)}<span><b>${esc(v.a.name)}</b> <span class="tag">책사</span><small>지략 ${ST(v.a,'int')}</small></span></div>${v.w.map(s=>`<p>“${esc(s)}”</p>`).join('')}<p class="muted">“${ADV_END[personaOf(v.a)]||ADV_END.care}”</p>`;
+// 참이면 그대로 간다
+const advAsk=async v=>!v||!!await ask('🪶 책사가 말립니다',advHTML(v),[{label:'다시 생각한다',value:0,cls:'primary'},{label:'그래도 간다',value:1}]);
+// 다른 유저의 회맹 초대에는 글 아래에 한마디를 붙인다
+if(typeof MPD_ICON!=='undefined'){const _at=mpAskText;mpAskText=function(d){const r=_at.apply(this,arguments);if(!d||d.k!=='hm'||!r||r.no)return r;try{const a=d.a||{},v=advHm([...new Set([+a.h,...(Array.isArray(a.w)?a.w:[])])].map(x=>OFF(+x)).filter(x=>x&&x.id!==G.me),+a.rid);if(v)return {...r,h:r.h+`<div class="adv-m">🪶 책사 <b>${esc(v.a.name)}</b>: “${esc(v.w[0])} 가지 않으심이 좋겠습니다.”</div>`};}catch(e){console.error(e);}return r;};}
+
+/* ---------- 회맹에서 이름을 거둔다 ---------- */
+const advLeft=m=>m.L.filter(e=>e.st!=='no').length;// 아직 답하지 않은 왕도 센다
+function htPull(m,k,why){m=m&&hmFind(m.id);const e=m&&m.L.find(x=>x.id===k.id);if(!e||!['yes','go','here'].includes(e.st)||m.st!=='set'||e.st==='go'&&k.hm&&G.turn!==(k.hm.t0==null?m.t:k.hm.t0))return false;const H=OFF(m.h),host=m.h===k.id;
+  if(e.st==='go'){k.travel=false;k.busy=false;}delete k.hm;hmTell(m,`🍶 ${k.nation} 왕 ${cJo(k.name,'이','가')} ${host?'열기로 한 회맹을 거두었다':'회맹에 오지 않기로 했다'}.${why?` (${why})`:''}`,true);e.st='no';if(!host&&H&&H!==k)envRel(H.nation,k.nation,-3);if(host)hmCancel(m,'자리를 연 왕이 뜻을 거두었다.');else if(advLeft(m)<2)hmCancel(m,'오겠다는 왕이 없다.');htFlush();return true;}
+
+/* ---------- 컴퓨터 왕이 여는 회맹 ---------- */
+// 나라마다 가끔 왕들을 부른다. 유저가 책사로 섬기는 나라의 왕은 조금 더 자주 나서고, 묵은 원한을 풀자는 자리에도 간다
+const advHum=n=>G.officers.filter(o=>o.nation===n&&!o.king&&o.role==='책사'&&o.status==='active'&&isMeAny(o.id));
+function htHost(){G.hm=G.hm||[];if(G.turn<2||G.hm.length>=2)return;const K=NATION_IDS.filter(realNation).map(kingOf).filter(k=>k&&!hmBusy(k)),A=K.filter(k=>!hmHum(k)),adv=A.filter(k=>advHum(k.nation).length);if(!A.length||Math.random()>=.06+(adv.length?.08:0))return;
+  const h=adv.length&&Math.random()<.5?pick(adv):pick(A),N=G.nations[h.nation];if(N.hmT!=null&&N.hmT+8>G.turn)return;const rel=k=>Math.min(htRel(k,h),htRel(h,k));let L=K.filter(k=>k!==h&&hopsBetween(h.location,k.location,30)<30&&(rel(k)>-45||Math.random()<.25)).sort(()=>Math.random()-.5).slice(0,1+Math.floor(Math.random()*3));
+  if(adv.length&&!L.concat(h).some(k=>adv.includes(k))&&Math.random()<.7){const k=pick(adv);if(k!==h&&hopsBetween(h.location,k.location,30)<30)L.push(k);}
+  // 묵은 원한을 풀겠다며 사이 나쁜 왕까지 부르는 일이 있다 — 책사가 말릴 자리
+  if(adv.includes(h)&&Math.random()<.6){const F=K.filter(k=>k!==h&&!L.includes(k)&&rel(k)<=-50&&hopsBetween(h.location,k.location,30)<30);if(F.length)L.push(pick(F));}if(!L.length)return;const rid=h.location,all=[h.id,...L.map(k=>k.id)],D=1+Math.max(1,...[h,...L].map(o=>hmEta(o,rid))),m={id:`${G.turn}-${h.id}`,h:h.id,rid,st:'set',D,left:D,t:G.turn,u:{},L:[{id:h.id,st:'yes'}]};
+  for(const k of L){if(hmHum(k)){m.L.push({id:k.id,st:'ask'});continue;}m.L.push({id:k.id,st:Math.random()<Math.max(rel(k)<=-45?.6:.1,hmOdds(k,h,rid,all))?'yes':'no'});}if(m.L.filter(e=>e.st!=='no').length<2)return;N.hmT=G.turn;G.hm.push(m);
+  for(const e of m.L){const o=OFF(e.id);if(e.st==='yes')o.hm={m:m.id,rid,home:o.location,step:'set',eta:0,len:0};else if(e.st==='ask')inSeatOfMe(o.id,()=>{G.hmInv=m.id;});}
+  const Y=m.L.filter(e=>e.st!=='no').map(e=>OFF(e.id));for(const e of m.L)if(e.st==='yes'){const k=OFF(e.id);logTo(k.nation,`🍶 우리 왕 ${cJo(k.name,'이','가')} ${hmWhen(D)} ${R(rid).displayName}에서 열리는 회맹에 ${k===h?'왕들을 불렀다':'가기로 했다'} — ${Y.filter(o=>o!==k).map(o=>o.nation).join('·')}.`,'event');for(const a of advHum(k.nation))inSeatOfMe(a.id,()=>{G.hmStop={m:m.id,k:k.id};});}}
+MONTH_TAIL.push(()=>wstep(()=>{try{htHost();}catch(e){console.error(e);}}));
+
+/* ---------- 책사인 내가 왕을 말린다 ---------- */
+// 왕에게 이 회맹이 위험한 까닭. 비어 있으면 위험하지 않다
+function advRisk(m,k){const L=m.L.filter(e=>e.st!=='no'&&e.id!==k.id).map(e=>OFF(e.id)).filter(Boolean),r=R(m.rid),w=[];for(const x of L.sort((a,b)=>htRel(a,k)-htRel(b,k)).slice(0,3)){const v=Math.round(htRel(x,k));if(v<=-50)w.push(`${cJo(x.nation+' 왕 '+x.name,'은','는')} 우리와 사이가 몹시 나쁘다 (${v})`);else if(v<=-25&&['sly','ambit'].includes(personaOf(x)))w.push(`${cJo(x.nation+' 왕 '+x.name,'은','는')} 속을 알 수 없는 사람이다 (${v})`);}
+  if(w.length){if(r.owner!==k.nation)w.push(`${cJo(r.displayName,'은','는')} ${r.owner}의 땅이라 우리 군사가 곁에 있을 수 없다`);if(!gdDuty(k))w.push('왕의 곁에 호위무사가 없다');}return w;}
+const ADV_P={care:.2,cool:.1,warm:.08,just:.05,loyal:.05,sly:.03,ambit:-.12,bold:-.2};
+const advP=(me,k,m)=>clampN(.32+(ST(me,'int')-70)/130+bondOf(me,k)/260+(ADV_P[personaOf(k)]||0)+(advRisk(m,k).length?.08:-.05),.06,.88);
+const ADV_NO={bold:'하하, 겁이 많구려! 칼을 차고 갈 것이니 염려 마시오.',ambit:'큰일을 이루려는 이가 어찌 문밖을 두려워하겠소.',just:'한번 하기로 한 말을 거둘 수는 없소.',loyal:'그대의 뜻은 고맙소. 그러나 약속은 지켜야 하오.',warm:'만나서 풀지 못할 원한은 없다고 믿소.',cool:'따져 보았소. 얻을 것이 더 크오.',care:'나도 두렵소. 그래도 가지 않으면 더 큰 화가 올 것이오.',sly:'허허, 나도 생각이 있으니 두고 보시오.'};
+const ADV_YES={bold:'…그대가 그리 말하니 이번에는 칼집을 닫겠소.',ambit:'큰일은 때가 있는 법. 이번은 접어 두겠소.',just:'그대의 말이 옳소. 사양하는 글을 보내시오.',loyal:'나라를 먼저 생각하라는 말, 새겨듣겠소.',warm:'그대가 이리 걱정하니 가지 않으리다.',cool:'셈이 맞는구려. 가지 않겠소.',care:'실은 나도 마음에 걸렸소. 잘 말해 주었소.',sly:'허허, 병이 났다고 전하시오.'};
+const advTopic=['왕이 위험한 회맹에 나설 것인가','왕께서 몸소 나서실 자리가 아니옵니다!','왕이 되어 자리를 피하면 천하가 비웃을 것이오.'];
+// 왕이 먼저 말하는 설전 (왕도 책사도 유저)
+const advTopicK=[advTopic[0],'한번 하기로 한 약조요. 나는 갈 것이오.','왕께서 몸소 나서실 자리가 아니옵니다!'];
+async function advStop(m,k){const me=meOf(),w=advRisk(m,k),r=R(m.rid),face=`<div class="env-face">${portraitHTML(k,56)}<span><b>우리 왕 ${esc(k.name)}</b><small>${PERSONA[personaOf(k)].n} · 나와의 친밀 ${bondOf(me,k)}</small></span></div>`,T=G.turn,ok=()=>G&&G.turn===T&&(hmFind(m.id)||{}).st==='set'&&k.status==='active'&&k.hm&&k.hm.m===m.id&&hmNow();
+  const v=await ask('🪶 왕이 회맹에 나서려 합니다',`${face}<p>“${hmWhen(m.left)} <b>${esc(r.displayName)}</b>에서 ${m.L.filter(e=>e.st!=='no'&&e.id!==k.id).map(e=>`${esc(OFF(e.id).nation)} 왕`).join(', ')}과 잔을 나누기로 했소. 그대 생각은 어떻소?”</p>${w.length?`<ul class="small">${w.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:'<p class="small muted">크게 위험해 보이지는 않습니다.</p>'}<p class="small">왕이 들어줄 듯 <b>${Math.round(advP(me,k,m)*100)}%</b> <span class="muted">(내 지략 · 왕의 성품 · 친밀)</span></p>`,[{label:'그냥 둔다',value:0},{label:'🪶 말린다',value:1,cls:'primary'}]);if(!v||!ok())return;
+  const yes=(t,duel)=>{htPull(m,k,`책사 ${cJo(me.name,'이','가')} 말림`);addMerit(me,duel?4:2);addBond(me,k,duel?1:2);logMsg(`🪶 왕을 ${duel?'설전 끝에 ':''}말려 ${r.displayName}의 회맹에 가지 않게 했다.`,'big');refreshAll();return ask('🪶 왕이 뜻을 거두었습니다',`${face}<p>“${ADV_YES[personaOf(k)]||ADV_YES.care}”</p><p class="small">공적 +${duel?4:2}</p>`,[{label:'물러난다',value:0,cls:'primary'}]);};
+  if(Math.random()<advP(me,k,m))return yes('');const sick=me.injured>0||me.sick>0||k.sick>0||k.injured>0;
+  if(Math.random()<.4||sick){logMsg(`🪶 ${r.displayName}의 회맹에 가지 말라 했으나 왕은 듣지 않았다.`,'event');return ask('🪶 왕이 듣지 않습니다',`${face}<p>“${ADV_NO[personaOf(k)]||ADV_NO.care} 이 이야기는 여기까지 합시다.”</p>`,[{label:'물러난다',value:0,cls:'primary'}]);}
+  const g=await ask('🗣 말이 길어집니다',`${face}<p>“${ADV_NO[personaOf(k)]||ADV_NO.care}”</p><p>왕이 물러서지 않지만 아직 자리를 파하지도 않았습니다. 설전으로 맞서 이기면 왕이 뜻을 거둡니다.</p><p class="small muted">내 지력·매력 ${debPow(me)} 대 ${debPow(k)} · 지면 친밀 −4, 왕은 그대로 떠납니다.</p>`,[{label:'물러난다',value:0},{label:'🗣 끝까지 맞선다',value:1,cls:'primary'}]);if(!g||!ok())return;closeModal();const out=await debPlay({a:me,b:k,m:'spar',T:advTopic});if(!out||!G)return;gainExp(me,out.won?3:2,['int','cha']);if(!ok()){return toast('그사이 회맹의 형편이 바뀌었습니다',3000);}
+  if(out.won)return yes('',true);addBond(me,k,-4);logMsg('🗣 왕과 설전을 벌였으나 말문이 막혔다. 왕은 회맹에 가기로 했다.','event');refreshAll();return ask('🗣 왕을 막지 못했습니다',`${face}<p>“더 할 말이 없거든 물러가시오. 나는 갈 것이오.”</p><p class="small muted">왕과의 친밀 −4</p>`,[{label:'물러난다',value:0,cls:'primary'}]);}
+/* ---------- 컴퓨터 왕의 초대를 받은 유저 왕 ---------- */
+async function advInvite(m){const me=hmMe(),e=m.L.find(x=>x.id===G.me),H=OFF(m.h),r=R(m.rid);if(!me||!e||e.st!=='ask'||!H)return;const why=hmBusy(me),eta=hmEta(me,m.rid),L=m.L.filter(x=>x.st!=='no'&&x.id!==me.id).map(x=>OFF(x.id)),v=advHm(L,m.rid);
+  const a=await ask(`🍶 ${H.nation} 왕이 회맹에 초대했습니다`,`<div class="hm-row">${L.map(o=>`<span>${portraitHTML(o,52)}<b>${esc(o.name)}</b><small style="color:${natCol(o.nation)}">${esc(nationName(o.nation))} · 관계 ${Math.round(htRel(o,me))}</small></span>`).join('')}</div><p><b>${hmWhen(m.left)}</b> <b>${esc(r.displayName)}</b>에서 만나 술 한잔 나누자고 합니다.</p><p class="small muted">${why?esc(why):eta?`수락하면 몸소 그 고을로 갑니다. 가는 데 ${eta}달, 머무는 데 한 달, 돌아오는 데 ${eta}달 걸립니다.`:'내가 있는 고을로 왕들이 찾아옵니다.'}</p>${v?`<div class="adv-m">${v.w.map(s=>`“${esc(s)}”`).join('<br>')}<br>— 책사 <b>${esc(v.a.name)}</b></div>`:''}`,why?[{label:'갈 수 없다',value:0,cls:'primary'}]:[{label:'사양한다',value:0},{label:'🍶 수락한다',value:1,cls:'primary'}]);
+  m=hmFind(m.id);const q=m&&m.L.find(x=>x.id===G.me);if(!q||q.st!=='ask'||m.st!=='set')return;if(!a||hmBusy(me)){q.st='no';if(!why)envRel(H.nation,me.nation,-2);if(advLeft(m)<2)hmCancel(m,'오겠다는 왕이 없다.');logMsg(`🍶 ${H.nation} 왕의 회맹 초대를 사양했다.`,'event');}else{q.st='yes';me.hm={m:m.id,rid:m.rid,home:me.location,step:'set',eta:0,len:0};hmGo(m);if(me.hm)me.hm.t0=G.turn;logMsg(`🍶 ${H.nation} 왕의 회맹 초대를 받아들였다 — ${hmWhen(m.left)} ${r.displayName}.`,'event');advMate(m);}htFlush();refreshAll();}
+{const _da=diploAskFlow;diploAskFlow=async function(){const r=await _da.apply(this,arguments);try{const s=G.hmStop,i=G.hmInv;G.hmStop=null;G.hmInv=null;const m=i&&hmFind(i);if(m)await advInvite(m);const x=s&&hmFind(s.m),k=s&&OFF(s.k);if(x&&k&&advRisk(x,k).length&&k.nation===G.player&&k.king&&!isMeAny(k.id)&&k.hm&&k.hm.m===x.id&&x.st==='set'&&['set','here'].includes(k.hm.step)&&!stuckWhy())await advStop(x,k);}catch(e){console.error(e);}return r;};}
+
+/* ---------- 함께하는 판: 왕도 책사도 사람일 때 ---------- */
+// 왕이 회맹을 열거나 초대를 받아들이면 책사 화면에 「말린다 / 그냥 둔다」가 뜬다. 답이 없으면 그냥 둔 것이다
+const advFree=async(f,late)=>{for(let i=0;i<240;i++){if(!G||!MP.on)return;if($('modal').hidden&&!B&&!DEB&&mpAct()&&!MPD.view)return f();await new Promise(r=>setTimeout(r,500));}if(G&&MP.on)late();};
+function advMate(m){if(!MP.on||!m)return;const me=meOf();for(const a of advHum(me.nation)){const i=mpSeatOfMe(a.id);if(i<0||i===MP.my)continue;const T=G.turn;mpDeal(i,'hmstop',{m:m.id,k:me.id},v=>{if(v)advFree(()=>advHear(m.id,a,i,T),()=>mpNote(i,'🪶 왕이 바빠 말을 듣지 못했다.'));});}}
+async function advHear(id,a,i,T){const me=hmMe(),m=hmFind(id),can=()=>G&&G.turn===T&&hmFind(id)&&hmOf(hmMe())&&hmOf(hmMe()).id===id&&hmFind(id).st==='set';if(!me||!can())return mpNote(i,'🪶 말이 닿기 전에 왕이 이미 길을 떠났다.');const w=advRisk(m,me);
+  const v=await ask('🪶 책사가 말립니다',`<div class="env-face adv-f">${portraitHTML(a,56)}<span><b>${esc(a.name)}</b> <span class="tag blue">👤 ${esc(mpNickOf(i))}</span><small>책사 · 지략 ${ST(a,'int')}</small></span></div><p>“${esc(R(m.rid).displayName)}의 회맹에 가지 마소서.”</p>${w.length?`<ul class="small">${w.map(s=>`<li>${esc(s)}</li>`).join('')}</ul>`:''}`,[{label:'뿌리친다',value:0},{label:'🗣 설전으로 가린다',value:2},{label:'따른다 (가지 않음)',value:1,cls:'primary'}]);
+  if(!can())return mpNote(i,'🪶 말이 닿기 전에 왕이 이미 길을 떠났다.');if(v===1){htPull(m,me,`책사 ${cJo(a.name,'이','가')} 말림`);addBond(me,a,2);mpNote(i,'🪶 왕이 말을 들어 회맹에 가지 않기로 했다.',true);htFlush();return refreshAll();}if(!v)return mpNote(i,'🪶 왕이 말을 뿌리쳤다. 회맹에 갈 것이다.',true);
+  mpDeal(i,'hmdeb',{},async y=>{if(!y)return mpTell(`🪶 ${cJo(a.name,'이','가')} 물러났다. 회맹에 간다.`);const out=await debRunMp(i,true,-1);if(!out||!can())return;if(!out.won){htPull(hmFind(id),me,`책사 ${a.name}과의 설전에서 짐`.replace('과의',cJo(a.name,'과','와').slice(a.name.length)+'의'));mpNote(i,'🗣 설전에서 이겨 왕이 회맹에 가지 않기로 했다.',true);}else mpNote(i,'🗣 설전에서 졌다. 왕은 그대로 회맹에 간다.',true);htFlush();refreshAll();});}
+if(typeof MPD_ICON!=='undefined'){MPD_ICON.hmstop='🪶';MPD_ICON.hmdeb='🗣';const _at=mpAskText;mpAskText=function(d){if(d.k==='hmdeb'){const o=mpMeOff(d.from),me=meOf();return {n:'설전',t:'왕이 설전으로 가리자고 합니다',h:`이기면 왕이 회맹에 가지 않고, 지면 그대로 떠납니다. 내 지력·매력 ${debPow(me)}${o?` 대 ${debPow(o)}`:''}.`,y1:'🗣 나선다',n0:'물러난다',late:'이달이 끝날 때까지 답하지 않으면 물러난 것이 됩니다.',no:B||DEB?'지금은 겨룰 수 없음':'',lg:v=>`🗣 왕과의 설전을 ${v?'받아들였다':'사양하고 물러났다'}.`};}
+    if(d.k!=='hmstop')return _at.apply(this,arguments);const m=hmFind(String((d.a||{}).m)),k=OFF(+(d.a||{}).k);if(!m||!k)return {n:'만류',t:'왕의 회맹',h:'이미 지난 일입니다.',y1:'말린다',n0:'닫기',no:'지난 일',lg:()=>'🪶 회맹 이야기는 지나갔다.'};const w=advRisk(m,k);return {n:'만류',t:'왕이 회맹에 나서려 합니다',h:`우리 왕 <b>${esc(k.name)}</b>이 ${hmWhen(m.left)} <b>${esc(R(m.rid).displayName)}</b>에서 ${m.L.filter(e=>e.st!=='no'&&e.id!==k.id).map(e=>`${esc(OFF(e.id).nation)} 왕`).join(', ')}과 만나려 합니다.${w.length?`<br><small class="red">${w.map(esc).join(' · ')}</small>`:'<br><small class="muted">크게 위험해 보이지는 않습니다.</small>'}`,y1:'🪶 말린다',n0:'그냥 둔다',late:'이달이 끝날 때까지 답하지 않으면 그냥 둔 것이 됩니다.',no:'',lg:v=>v?'🪶 왕에게 회맹에 가지 말라고 했다.':'🪶 왕의 회맹을 그냥 두기로 했다.'};};
+  MPD_ACT.hmdeb=(d,v)=>{if(v)mpLater(()=>debRunMp(d.from,false,-1));};
+  MPD_ACT.hm=(d,v)=>{if(!v)return;let n=0;const f=()=>{const m=G&&hmFind(String(d.a.m)),e=m&&m.L.find(x=>x.id===G.me);if(e&&['yes','go','here'].includes(e.st))return advMate(m);if(n++<12)setTimeout(f,700);};setTimeout(f,900);};
+  const _hs=hmSend;hmSend=function(){const r=_hs.apply(this,arguments),m=hmOf(hmMe());if(m&&m.h===G.me&&m.t===G.turn)advMate(m);return r;};}

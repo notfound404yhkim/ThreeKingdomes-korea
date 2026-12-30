@@ -10,7 +10,7 @@ const AP_COST={talk:1,giftP:1,train:1,teach:1,wedCare:1,reconcile:1,promote:1,ma
   seekMate:2,consort:2,matchmake:2,inviteHome:2,ally:2,wed:2,wedRecall:2,vassal:2,
   assassinSelf:3,annex:3,rescue:2};
 const apOf=k=>{const c=AP_COST[k]||1;if(c<=1||typeof G==='undefined'||!G||!G.nations||!G.nations[G.player])return c;return Math.min(c,Math.max(1,apMax(G.player)));};// 내 행동력 최대치를 넘지는 않는다 (신하는 최대치가 1~2일 수 있다)
-const cJo=(w,a,b)=>{w=String(w==null?'':w);const ch=w.charCodeAt(w.length-(w.endsWith(')')&&w.length>2?2:1))-0xAC00;return w+(ch>=0&&ch<11172&&ch%28?a:b);};
+const cJo=(w,a,b)=>{w=String(w==null?'':w);const c=w[w.length-(w.endsWith(')')&&w.length>2?2:1)]||'',ch=c.charCodeAt(0)-0xAC00,j=/\d/.test(c)?[21,8,0,16,0,0,1,8,8,0][+c]/* 숫자로 끝나면 읽는 소리대로: 백·삼·육… */:ch>=0&&ch<11172?ch%28:0;return w+(j&&!(j===8&&b==='로')?a:b);};
 /* ---------- 원한 ---------- */
 function feudOf(a,b){if(!a||!b||a===b)return 0;return (G.feuds&&G.feuds[bondKey(a.id,b.id)])||0;}
 function addFeud(a,b,v){if(!a||!b||a===b)return;G.feuds=G.feuds||{};const k=bondKey(a.id,b.id);const x=clampN((G.feuds[k]||0)+v,0,100);if(x<=0)delete G.feuds[k];else G.feuds[k]=x;}
@@ -126,7 +126,12 @@ function assassinOdds(a,b,mode){const r=R(b.location),ord=r?(r.order-50)/400:0;
   return mode==='self'?clampN(.2+(ST(a,'war')-ST(b,'war'))/120-ord,.05,.75):clampN(.22+(ST(a,'int')-ST(b,'war'))/300-ord,.05,.6);}
 // 결과를 적용한다. win: 성공 여부(미리 정했으면), 반환 {dead,hurt,caught,msg}
 // 남의 손에 숨진 사람에게 누가 언제 어떻게 했는지 적어 둔다. 달이 바뀌면 bigevent.js가 이것을 보고 그림 창을 띄운다 (out: 드러났나)
-function slainMark(a,b,out,k,kg){b.slain={t:G.turn,a:a?a.id:0,o:out?1:0,k,n:b.nation,kg:kg?1:0,r:b.location||0};}
+function slainMark(a,b,out,k,kg){b.slain={t:G.turn,a:a?a.id:0,o:out?1:0,k,n:b.nation,kg:kg?1:0,r:b.location||0};if(a&&out&&kg)slainHeir(a,b);}
+// 왕을 해친 이가 드러나면, 뒤를 이은 새 왕이 선왕의 원수로 새기고 두 나라는 원수가 된다
+const feudFoe=(a,b)=>{addFeud(a,b,40);const k=bondKey(a.id,b.id);G.feuds[k]=Math.max(55,G.feuds[k]||0);};
+function slainHeir(a,b){const n=b.nation,h=kingOf(n);if(!h||h===a||h===b||h.status!=='active'||!G.nations[n]||!G.nations[n].alive)return;feudFoe(a,h);
+  if(a.nation!==n&&G.nations[a.nation]){const N=G.nations[n].relations,ty=treaty(n,a.nation);N[a.nation]=Math.min(-60,N[a.nation]||0);if(ty&&ty!==VASSAL){MS_Q=true;try{breakTreaty(a.nation,n);}finally{MS_Q=false;}}}
+  logTo([n,a.nation],`😠 ${n}의 새 왕 ${cJo(h.name,'이','가')} 선왕 ${cJo(b.name,'을','를')} 해친 ${cJo(a.name,'을','를')} 원수로 새겼다.`,'war');}
 function assassinResolve(a,b,mode,win,sure){if(win==null)win=Math.random()<assassinOdds(a,b,mode);const out={dead:false,hurt:false,caught:false},kg=!!b.king;
   // 누구 짓인지 드러났는가를 먼저 정한다: 드러나지 않으면 이름도 남지 않고 원한도 생기지 않는다
   out.caught=Math.random()<(win?(mode==='self'?.35:.25):(mode==='self'?.55:.5));const G0=out.caught?assassinKin(a,b):null;
@@ -144,6 +149,10 @@ function assassinGrief(a,b,dead,K){const foe=x=>{addFeud(a,x,40);const k=bondKey
   if(dead){kin.forEach(foe);for(const x of P)addFeud(a,x,15+(bondOf(b,x)-50)*.4);}else{foe(b);for(const x of kin)addFeud(a,x,15);}
   const W=[dead?'':b.name,kin.length?'피붙이·의형제 '+nm(kin):'',P.length?'벗 '+nm(P):''].filter(Boolean);if(!W.length)return ' 원한을 품을 피붙이나 벗은 없었다.';
   const s=W.join(', ');logTo([a.nation,b.nation,...kin.map(x=>x.nation),...P.map(x=>x.nation)],`😠 ${cJo(s,'이','가')} ${a.name}에게 원한을 품었다.`,'war');return ` ${(dead?0:1)+kin.length+P.length}명이 원한을 품었다.`;}
+// 처형: 명을 내린 왕을 피붙이·의형제가 원수로, 가까운 벗이 원한으로 새긴다. 왕을 처형하면 새 왕도 원수로 새긴다
+function execGrief(o,by,f){const K=realNation(by)&&kingOf(by),kg=!!o.king,n=o.nation,KN=K&&K!==o?assassinKin(K,o):null,r=f();if(KN&&o.status==='dead'){if(KN.kin.length||KN.pal.length)assassinGrief(K,o,true,KN);if(kg&&n!==by&&kingOf(n)!==o)slainHeir(K,o);}return r;}
+{const _ca=captiveAct;captiveAct=function(o,act,by){const a=arguments;return act==='kill'&&o&&o.status==='captive'?execGrief(o,by||G.player,()=>_ca.apply(this,a)):_ca.apply(this,a);};}
+{const _k=kill;kill=function(o,why,by){const a=arguments;return by&&o&&/처형/.test(why||'')?execGrief(o,by,()=>_k.apply(this,a)):_k.apply(this,a);};}
 // 드러나면: 같은 나라면 벌을 받고, 다른 나라면 나라 사이가 크게 나빠진다
 function assassinExposed(a,b,mode){if(a.nation!==b.nation){const A=G.nations[a.nation],B=G.nations[b.nation];if(A&&B){B.relations[a.nation]=clampN((B.relations[a.nation]||0)-25,-100,100);}return;}
   if(a.king){for(const o of G.officers)if(o.nation===a.nation&&o.status==='active'&&!o.king)o.loyalty=Math.max(0,o.loyalty-5);return;}// 왕이 신하를 노렸다
@@ -178,7 +187,7 @@ function assassinComeDialog(ev,next){const a=OFF(ev.a),me=meOf();if(!a||!me||a.s
     const gb=box.querySelector('#as-gd');if(gb)gb.onclick=async()=>{closeModal();const x=await gdMeet(a,me,ev.mode);if(!x)return done('');if(x.msg)return result({msg:x.msg,hurt:!x.won});return beat(true);};const sd=box.querySelector('#as-duel');if(sd)sd.onclick=()=>{closeModal();return beat(false);};const beat=async byG=>{const res=byG?{won:true}:await soloDuel(R(me.location),me,{name:a.name,role:a.role,stats:{...a.stats,war:ST(a,'war')},sprite:a.sprite});
       const r=assassinResolve(a,me,'self',!res.won);if(!res.won)return result(r);if(!r.caught)assassinExposed(a,me,'self');
       const v=await ask('⚔ 원수를 쓰러뜨렸다',`${personalEventArt('assassinationFoiled')}<p>${esc(cJo(a.name,'이','가'))} 칼을 떨어뜨리고 무릎을 꿇었습니다.</p>`,[{label:'살려 보낸다 (원한 풀림)',value:0},{label:'목숨을 거둔다',value:1,cls:'danger'}]);
-      if(v){kill(a,`${me.name}에게 칼을 겨누었다가 도리어 목숨을 잃었다`,a.nation!==me.nation?me.nation:null);return done(`${cJo(a.name,'을','를')} 베었다.`);}
+      if(v){const KN=assassinKin(me,a);kill(a,`${me.name}에게 칼을 겨누었다가 도리어 목숨을 잃었다`,a.nation!==me.nation?me.nation:null);return done(`${cJo(a.name,'을','를')} 베었다.${a.status==='dead'?assassinGrief(me,a,true,KN):''}`);}
       a.injured=Math.max(a.injured||0,2);a.injSev=1;addFeud(a,me,-60);addBond(a,me,10);done(`${cJo(a.name,'을','를')} 살려 보냈다. 원한이 크게 풀렸다.`);};
     box.querySelector('#as-auto').onclick=()=>{const p=self?assassinOdds(a,me,'self')*.8:clampN(.3+(55-ST(me,'war'))/200,.08,.55);return result(assassinResolve(a,me,ev.mode,Math.random()<p));};
     box.querySelector('#as-run').onclick=()=>{const p=self?.25:.2;const r=assassinResolve(a,me,ev.mode,Math.random()<p);return result({...r,msg:r.msg+(r.hurt?'':' 몸을 피해 무사했다.')});};});}
@@ -466,7 +475,7 @@ if(typeof breakTreaty==='function'){const _bt2=breakTreaty;breakTreaty=function(
   const keep=mine?wedsOf().filter(M=>wedLive(M)&&isPlayer(M.host)&&M.home===other).map(M=>{const g=OFF(M.guest);if(g){g.wedFrom=M.home;}return M;}):[];
   if(keep.length)keep.forEach(M=>M.state='deciding');const r=_bt2.apply(this,arguments);
   if(keep.length){keep.forEach(M=>{if(M.state==='deciding')M.state='wed';});const ids=keep.map(M=>M.guest);
-    if(isPlayer(a))setTimeout(()=>breakDecideDialog(ids,()=>{closeModal();}),400);else{G.pending=G.pending||[];G.pending.push({kind:'match',breakIds:ids});}}return r;};}
+    if(isPlayer(a)&&!MS_Q)setTimeout(()=>breakDecideDialog(ids,()=>{closeModal();}),400);else{G.pending=G.pending||[];G.pending.push({kind:'match',breakIds:ids});}}return r;};}
 if(typeof matchDialog==='function'){const _md3=matchDialog;matchDialog=function(ev,next){if(ev&&ev.breakIds)return breakDecideDialog(ev.breakIds,next);return _md3.apply(this,arguments);};}
 /* ---------- 구출: 잠입해서 직접 / 인물에게 계략으로 명령 ---------- */
 const ourCaptivesAt=rid=>G.officers.filter(o=>o.status==='captive'&&o.nation===G.player&&o.captor!==G.player&&o.location===rid);
@@ -655,15 +664,14 @@ function submitOK(X){if(!isKing()||!realNation(X)||X===G.player)return null;cons
 async function submitTo(X,kind){const N=G.nations[G.player],ok=submitOK(X);if(!ok||!ok[kind])return toast('지금은 할 수 없습니다');
   if(usesAP(G.player)&&N.ap<apOf('submit'))return toast(`행동력이 ${apOf('submit')} 필요합니다`);
   const loyal=officersOf(G.player).filter(o=>!o.king&&o.status==='active'&&o.loyalty>=74).length;
+  if(subWaiting(X))return toast('이미 뜻을 전했습니다. 답을 기다리는 중입니다');
   const go=await ask(kind==='annex'?`👑 ${X}에 나라를 바친다`:`⛓ ${X}의 속국이 되겠다고 청한다`,
     `<p>${kind==='annex'?`나라가 사라지고 모든 고을과 인재가 <b>${esc(X)}</b>에 넘어갑니다. 나는 ${esc(X)}의 신하가 됩니다.`:`<b>${esc(X)}</b>${cJo(X,'을','를').slice(X.length)} 섬기며 매달 금전·식량 일부를 바칩니다. 서로 치지 않습니다.`}</p>
-    <p class="small">받아들일 가능성 약 <b>${Math.round(submitOdds(X,kind)*100)}%</b> · 행동력 ${apOf('submit')}</p>
+    <p class="small">${MP.on&&mpFoeKing(X)>=0?`그 나라 왕을 맡은 <b>${esc(mpNickOf(mpFoeKing(X)))}</b> 님이 직접 답합니다`:`받아들일 가능성 약 <b>${Math.round(submitOdds(X,kind)*100)}%</b>`} · 행동력 ${apOf('submit')}</p>
     <p class="small" style="color:#ffb38a">충성이 높은 신하(충성 74 이상 ${loyal}명)는 나라를 넘기는 것을 부끄러이 여겨 떠나거나, 맡은 고을을 들고 일어설 수 있습니다.</p>`,
     [{label:'그만둔다',value:0},{label:kind==='annex'?'👑 나라를 바친다':'⛓ 속국이 되겠다고 청한다',value:1,cls:'primary'}]);if(!go)return;
   if(usesAP(G.player))N.ap-=apOf('submit');
-  if(Math.random()>submitOdds(X,kind)){G.nations[X].relations[G.player]=clampN((G.nations[X].relations[G.player]||0)-3,-100,100);const m=`${cJo(X,'이','가')} 우리의 ${kind==='annex'?'귀부를':'속국 청을'} 받아들이지 않았다.`;logMsg(m,'war');toast(m,4000);refreshAll();return;}
-  const old=G.player,r=acceptDemand(X,G.player,kind);logMsg(kind==='annex'?`👑 ${cJo(old,'이','가')} 스스로 ${X}에 나라를 바쳤다.`:`⛓ ${cJo(old,'이','가')} 스스로 ${X}의 속국이 되었다.`,'big');
-  await ask(kind==='annex'?'👑 나라를 바쳤습니다':'⛓ 속국이 되었습니다',`<p>${kind==='annex'?`이제 ${esc(G.player)}의 ${esc(meOf().role)}입니다.`:`${esc(X)}에 매달 조공을 바칩니다.`}</p>${dissentHTML(r&&r.ev||[])}`,[{label:'알겠다',value:1,cls:'primary'}]);refreshAll();}
+  return subSend(X,kind);}// 받아들일지는 subpet.js
 if(typeof nationDiplo==='function'){const _nd3=nationDiplo;nationDiplo=function(n){_nd3.apply(this,arguments);const ok=submitOK(n);const box=document.querySelector('#modal-box');if(!ok||!box||(!ok.vassal&&!ok.annex))return;
   const d=document.createElement('div');d.className='cmd';d.innerHTML=`<h4>🙇 스스로 숙이기 <span class="small">행동력 ${apOf('submit')}</span></h4><p class="small muted">힘이 모자라면 먼저 머리를 숙여 나라와 백성을 지킬 수 있습니다. 충성스러운 신하는 따르지 않을 수 있습니다.</p>
     <div class="line">${ok.vassal?`<button data-sb="vassal">⛓ 속국이 되겠다고 청하기 <small>약 ${Math.round(submitOdds(n,'vassal')*100)}%</small></button>`:''}${ok.annex?`<button class="danger" data-sb="annex">👑 나라를 바치기 <small>약 ${Math.round(submitOdds(n,'annex')*100)}%</small></button>`:''}</div>`;
@@ -679,7 +687,7 @@ const NEW_GRACE=4;// 새 나라가 선 뒤 이만큼의 달 동안 옛 주인이
 const graceFrom=(n,owner)=>{const N=G.nations[owner];return !!(N&&N.graceT>G.turn&&N.bornFrom!==n);};
 function rebelApply(snaps,nm,old,fresh){const out=[],ids=new Set(snaps.map(s=>s.r.id)),ON=G.nations[old];
   for(const s of snaps){s.r.owner=nm;s.r.policy=null;s.r.vaultOwner=nm;}
-  if(ON&&ids.has(ON.capital)){const rest=regionsOf(old).sort((a,b)=>b.pop-a.pop)[0];if(rest)ON.capital=rest.id;}
+  if(ON&&ids.has(ON.capital)){const rest=capNext(old);if(rest)ON.capital=rest.id;}
   if(fresh){const N=G.nations[nm];N.graceT=G.turn+NEW_GRACE;N.bornFrom=old;// 이미 오던 다른 나라 군대는 내분을 지켜보려고 돌아간다
     for(const m of G.marches.slice())if(ids.has(m.to)&&m.nation!==old&&m.nation!==nm&&!m.raid&&!isPlayer(m.nation)){cancelMarch(m);logMsg(`${m.nation}군은 ${R(m.to).displayName}의 내분을 듣고 군사를 돌려 지켜보기로 했다.`,'war');}}
   for(const s of snaps){const r=s.r,nb=rebelRefuge(old,r);if(!nb)continue;const loyT={};

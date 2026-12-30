@@ -17,7 +17,7 @@ const CRAFT_ACT={
   hard:{t:'쉬지 않고 몰아친다',i:'🔥',p:[24,38],err:(L)=>.42-L*.025,q:-6,d:'빠르지만 실수하기 쉽고 등급이 떨어질 수 있다'},
   look:{t:'불빛과 날을 살핀다',i:'👁',p:[4,8],err:()=>.01,q:9,d:'조금 나아가지만 등급이 오른다'}};
 const craftWhy=(me,r)=>!me||me.status!=='active'?'지금은 할 수 없습니다':me.location!==r.id||me.travel||me.marching?'내가 이 고을에 있어야 합니다':me.injured>0?'다친 손으로는 망치를 들 수 없습니다':usesAP(G.player)&&G.nations[G.player].ap<=0?'행동력이 없습니다':'';
-const craftOdds=(o,j)=>{const s=(j.q||0)+smiLv(o)*4+(craftHand(o)-60)*.35-CRAFT[j.k][0]*3+(specHas(R(o.location),'iron')?8:0);return clampN(s,0,100);};
+const craftOdds=(o,j)=>{const s=(j.q||0)+smiLv(o)*4+(craftHand(o)-60)*.35-CRAFT[j.k][0]*3+(specHas(R(o.location),'iron')?8:0)+2*cfLv(R(o.location),'craft');return clampN(s,0,100);};
 const craftHint=s=>s<18?['무딘 물건이 될 듯하다','#ff9a8a']:s<52?['쓸 만한 물건이 될 듯하다','#e8d8b0']:s<78?['잘 벼린 물건이 될 듯하다','#9fd6ff']:['명품의 기운이 보인다','#ffd36b'];
 function craftStart(rid,k){const me=meOf(),r=R(rid),e=craftWhy(me,r);if(me.injured>0||me.location!==rid)return toast(e);if(smiLv(me)<CRAFT[k][0])return toast('아직 그것을 만들 솜씨가 아닙니다');if(me.smi&&me.smi.job)return toast('먼저 하던 것을 마치세요');const c=craftGold(k),x=goodsPay(r,c);if(x)return toast(x);me.smi={x:smiX(me),job:{k,p:0,q:20,n:0,m:0}};logMsg(`🔨 ${r.displayName} 대장간에서 ${cJo(ITEMS[k].name,'을','를')} 만들기 시작했다 (재료값 금전 ${c}).`,'event');actSfx('armory');refreshAll();renderPlace();}
 function craftDo(rid,a){const me=meOf(),r=R(rid),A=CRAFT_ACT[a],j=me&&me.smi&&me.smi.job,e=craftWhy(me,r);if(e)return toast(e);if(!j||!A||!mgAP())return;const L=smiLv(me),J={...j,n:j.n+1},hand=clampN(.8+craftHand(me)/300+L*.03-CRAFT[j.k][0]*.05,.5,1.4);let m,ok=true;

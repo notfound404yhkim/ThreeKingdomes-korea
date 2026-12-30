@@ -51,7 +51,7 @@ function poisonErr(me,t){if(!bagN(me,'poison'))return '사약이 없습니다 (�
 function poisonDo(a,t,win){bagOf(a).poison=Math.max(0,bagN(a,'poison')-1);t.poisonT=G.turn;if(win==null)win=Math.random()<poisonOdds(a,t);const mine=t.id===G.me,out={win,dead:false,caught:false},us=isPlayer(a.nation)||isPlayer(t.nation);
   if(win){if(!mine&&Math.random()<.6){const kg=!!t.king;kill(t,'술자리에서 돌아온 뒤 갑자기 숨졌다');if(t.status==='dead')slainMark(a,t,false,'독',kg);out.dead=true;}else{t.sick=Math.max(t.sick||0,3);t.sickSev=true;t.health=Math.max(10,(t.health==null?80:t.health)-15);if(us&&!mine)logMsg(`${cJo(t.name,'이','가')} 술자리에서 돌아온 뒤 중병에 걸렸다.`,'event');}
     out.msg=`🧪 음독 — ${out.dead?`${cJo(t.name,'이','가')} 숨졌다`:mine?'술을 마신 뒤 쓰러졌다. 석 달 동안 크게 앓는다':`${cJo(t.name,'이','가')} 중병에 걸렸다`}. 아무도 까닭을 모른다.`;return out;}
-  out.caught=mine||Math.random()<.67;if(out.caught){addFeud(a,t,20);const k=bondKey(a.id,t.id);G.feuds[k]=Math.max(55,G.feuds[k]||0);assassinExposed(a,t,'poison');}
+  out.caught=mine||Math.random()<.67;if(out.caught){const KN=assassinKin(a,t);assassinGrief(a,t,false,KN);assassinExposed(a,t,'poison');}
   out.msg=out.caught?`🧪 음독 — ${cJo(a.name,'이','가')} ${mine?'내':t.name+'의'} 술에 사약을 탄 일이 들통났다! 두 사람은 원수가 되었다.`:`🧪 음독 — ${cJo(t.name,'이','가')} 술잔을 엎질러 실패했다. 다행히 들키지는 않았다.`;
   if(us&&(out.caught||a.id===G.me))logMsg(out.msg,out.caught?'war':'event');return out;}
 async function poisonAsk(id){const me=meOf(),t=OFF(id),N=G.nations[G.player];if(!me||!t)return;const e=poisonErr(me,t);if(e)return toast(e,3000);const ap=apOf('poison');if(usesAP(G.player)&&N.ap<ap)return toast(`행동력이 부족합니다 (${ap} 필요)`);
