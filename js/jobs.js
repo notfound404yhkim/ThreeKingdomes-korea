@@ -13,7 +13,7 @@ function jbList(){const me=meOf(),L=[];if(!me||!G||G.over)return L;const od=!isK
 function jbOpen(){const me=meOf(),L=[];if(!me)return L;for(const r of jbTowns()){const here=me.location===r.id&&!me.travel&&!me.marching;if(isWander()&&here&&r.wjTurn===G.turn)for(const j of r.wjobs||[])if(!j.done)L.push({r,here,t:WJOBS[j.k].t,left:1,gold:j.gold,food:j.food,fame:WJOBS[j.k].fame});
     if(!r.quests)continue;for(const q of r.quests)if(!q.done&&(q.until||0)>G.turn&&QUESTS[q.k]){const Q=qInfo(q);L.push({r,here,t:Q.t+(Q.gang?` (${Q.gang.n} 무리)`:''),left:q.until-G.turn,gold:q.gold,food:q.food,fame:Q.fame,lock:myFame()<Q.req?Q.req:0});}}
   return L.sort((a,b)=>b.here-a.here||a.left-b.left);}
-const jbLeft=n=>n<=0?'<span class="jb-l hot">기한이 다 됨</span>':n===1?'<span class="jb-l hot">이번 달까지</span>':`<span class="jb-l">${n}달 남음</span>`;
+const jbLeft=n=>n==null?'':n<=0?'<span class="jb-l hot">기한이 다 됨</span>':n===1?'<span class="jb-l hot">이번 달까지</span>':`<span class="jb-l">${n}달 남음</span>`;
 function jbPlace(id,inn){const r=R(id),me=meOf(),here=me&&me.location===id&&!me.travel&&!me.marching,go=inn&&here&&(r.owner===G.player||isWander());return `<span class="jb-at">${here?'📍':'🗺'} <b>${esc(r.displayName)}</b>${here?' <small class="muted">지금 여기</small>':r.owner!==G.player?` <small class="muted">${esc(r.owner)}</small>`:''} ${go?`<button class="small" onclick="jbInn(${id})">주막으로</button>`:`<button class="small" onclick="jbMap(${id})">지도에서 보기</button>`}</span>`;}
 function jbMap(id){closeModal();const cp=$('cmd-pop');if(cp)cp.remove();townFocus(id);}
 async function jbInn(id){closeModal();const cp=$('cmd-pop');if(cp)cp.remove();if(UI.screen!=='region'||UI.region!==id)await UI.openRegion(id);if(UI.screen==='region')UI.openPlace('inn');}

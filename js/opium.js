@@ -84,7 +84,7 @@ function opiHTML(r){const me=meOf();if(!me)return '';const P=opiOf(me),here=opiM
     h+=`<p class="small">“쉿, 목소리를 낮추시오. 관아가 알면 둘 다 끝이오.” <span class="muted">${r.bm.until-G.turn>1?`${r.bm.until-G.turn-1}달 뒤 떠남`:'이달에 떠남'}</span></p>
     <div class="opi-row"><span>사기 <b>${r.bm.price}</b>금/첩 <small class="muted">남은 물건 ${r.bm.stock}첩</small></span><span>${b(1,'1첩')}${b(5,'5첩')}${b(Math.max(1,mx),`살 수 있는 만큼 (${Math.max(0,mx)})`)}</span></div>
     <div class="opi-row"><span>팔기 <b>${bmBid(r)}</b>금/첩 <small class="muted">가진 것 ${P.have}첩</small></span><span>${b(-1,'1첩')}${b(-5,'5첩')}${b(-Math.max(1,P.have),`모두 (${P.have})`)}</span></div>`;}
-  h+=`<h4 style="margin-top:10px">🩸 내 몸</h4>${opiStateHTML(me)}<div class="line" style="gap:6px;flex-wrap:wrap"><button class="danger" onclick="opiTake()" ${P.have<1||opiOn(me)?'disabled':''}>🌺 아편 먹기 <span class="small">능력 ${P.add+OPI.add>=90?'1.5':P.add+OPI.add>=60?'1.75':'두'} 배 · ${OPI.months}달</span></button>${opiCureBtn(r)}</div>
+  h+=`<h4 style="margin-top:10px">🩸 내 몸</h4>${opiStateHTML(me)}<div class="line" style="gap:6px;flex-wrap:wrap">${P.have>0?'<button onclick="UI._opiDet=true;officerDetail(G.me);const g=document.querySelector(\'.det-gem\');g&&g.scrollIntoView({block:\'center\'})">🎒 내 소지품에서 보기</button>':''}${opiCureBtn(r)}</div>
     <h4 style="margin-top:10px">📦 다른 나라로 밀수출 <span class="small muted">행동력 1 · 한 번에 ${OPI.ship}첩까지</span></h4>`;
   for(const x of ships)h+=`<p class="small">📦 <b>${esc(x.to)}</b> 가는 길 · ${x.n}첩 · 첩당 ${x.price}금 · ${x.due-G.turn<=0?'다음 달':'두 달 뒤'} 도착</p>`;
   if(P.have<1)h+='<p class="small muted">보낼 아편이 없습니다. 암시장 상인에게 사 두세요.</p>';
@@ -99,6 +99,6 @@ function opiCureBtn(r){const me=meOf(),P=opiOf(me),N=G.nations[G.player];return 
 {const _sh=shopHTML;shopHTML=function(r){return opiHTML(r)+_sh.apply(this,arguments);};}
 // 의원 (ui.js · wander.js)
 function opiClinicHTML(r){const me=meOf();return opiOf(me).add>0&&opiMine(r)?`<div class="cmd"><h4>🌿 아편 해독 <span class="small muted">행동력 1</span></h4>${opiStateHTML(me)}<div class="line">${opiCureBtn(r)}</div></div>`:'';}
-{const _od=officerDetail;officerDetail=function(id){const r=_od.apply(this,arguments),o=OFF(id),kv=document.querySelector('#modal-box .det-head .kv'),P=opiOf(o);if(!kv||!o||!(P.add>0||P.have>0&&o.id===G.me||opiOn(o)))return r;
-  kv.insertAdjacentHTML('beforeend',`<span>아편</span><span>${opiStateHTML(o)}${o.id===G.me?`<button class="small" id="opi-eat" ${P.have<1||opiOn(o)?'disabled':''}>🌺 먹기 (가진 것 ${P.have}첩)</button>`:''}</span>`);const b=$('opi-eat');if(b)b.onclick=()=>{UI._opiDet=true;opiTake().then(()=>{if(UI._opiDet)opiBack();});};return r;};}
+{const _od=officerDetail;officerDetail=function(id){const r=_od.apply(this,arguments),o=OFF(id),kv=document.querySelector('#modal-box .det-head .kv'),P=opiOf(o);if(!kv||!o||!(P.add>0||opiOn(o)))return r;
+  kv.insertAdjacentHTML('beforeend',`<span>아편</span><span>${opiStateHTML(o)}</span>`);return r;};}
 {const _tl=townLines;townLines=function(r,k){const L=_tl.apply(this,arguments);if(bmHere(r))L.push([5,'저 뒷골목 상인, 어쩐지 눈빛이 수상해.']);return L;};}

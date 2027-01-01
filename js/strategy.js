@@ -263,7 +263,7 @@ const rankTier=o=>{const rs=ranksOf(o.nation);const i=rs.findIndex(r=>r.id===o.r
 function addMerit(o,v){if(o)o.merit=Math.round(((o.merit||0)+v)*10)/10;}
 // 다치거나 앓거나 늙으면 능력이 떨어진다
 function statMul(o){let m=1;if(o.injured>0)m*=o.injSev>=2?.7:.88;if(o.sick>0)m*=.8;if(o.age>62)m*=Math.max(.75,1-(o.age-62)*.015);return m;}
-const ST=(o,k)=>Math.round((((o&&o.stats&&o.stats[k])||0)+(o&&o.items&&o.items.length?itemBonus(o,k):0))*(o?statMul(o):1)*(k==='war'&&o&&o.voc&&o.voc.k==='monk'?.35:1))+(k==='cha'&&o?crownDig(o):0)+(o&&o.oms&&o.oms.length?omStat(o,k):0);
+const ST=(o,k)=>Math.round((((o&&o.stats&&o.stats[k])||0)+(o&&(o.wear||o.items&&o.items.length)?itemBonus(o,k):0))*(o?statMul(o):1)*(k==='war'&&o&&o.voc&&o.voc.k==='monk'?.35:1))+(k==='cha'&&o?crownDig(o):0)+(o&&o.oms&&o.oms.length?omStat(o,k):0);
 // 공적으로 보아 마땅한 관등 자리: 나라 인물을 공적 순으로 세워 관등 수에 맞춘다
 function deservedTier(o){const all=officersOf(o.nation).filter(x=>!x.king).sort((a,b)=>(b.merit||0)-(a.merit||0));const i=Math.max(0,all.indexOf(o));const n=ranksOf(o.nation).length;return Math.min(n-1,Math.floor(i/Math.max(1,all.length)*n));}
 // 처음 관등과 공적: 능력·이름값으로
@@ -629,7 +629,7 @@ function teachGo(t,p,stat){const bond=bondOf(t,p),diff=t.stats[stat]-p.stats[sta
   const msg=`${cJo(t.name,'이','가')} ${p.name}에게 ${cJo(STAT_NAMES[stat],'을','를')} 가르쳤다: +${g} (${p.stats[stat]}). ${bondChg(t,p,bond)}`;gainExp(p,2,stat);gainExp(t,1,stat);return {ok:true,msg};}
 // ---------- 교류: 대화·선물 (내가 그 인물이 있는 고을에 가 있어야 한다) ----------
 const TALKS=['병법을 논했다','옛 싸움 이야기를 나누었다','술잔을 기울였다','나랏일을 함께 걱정했다','고향 이야기를 나누었다','시를 지어 주고받았다','활쏘기를 겨루었다','바둑을 두었다'];
-const PRESENTS={wine:{name:'좋은 술',gold:30,base:5},book:{name:'귀한 책',gold:90,base:8,likes:'책사'},sword:{name:'좋은 칼',gold:120,base:8,likes:'장군'},horse:{name:'명마',gold:250,base:13},silk:{name:'비단 5필',silk:5,base:9}};
+const PRESENTS={wine:{name:'좋은 술',gold:30,base:5,w:'clear'},book:{name:'귀한 책',gold:90,base:8,likes:'책사',it:'goodbook'},sword:{name:'좋은 칼',gold:120,base:8,likes:'장군',it:'goodsword'},horse:{name:'밤색말',gold:250,base:13,it:'steed'},silk:{name:'비단 5필',silk:5,base:9}};
 // 초대받아 온 손님은 그달 동안 손님 자리(주인이 있는 고을)에 있는 셈이다
 function whereOf(o){return o&&o.guest&&o.guest.until===G.turn&&!o.travel&&!o.marching?o.guest.loc:o&&o.location;}
 function meetCheck(me,o){if(!me||!o||me===o)return '만날 수 없습니다';if(me.status!=='active'||me.travel||me.marching)return '지금은 길 위에 있습니다';
@@ -638,10 +638,12 @@ function talkTo(meId,oId){const me=OFF(meId),o=OFF(oId),N=G.nations[me.nation];c
   if(usesAP(me.nation)&&N.ap<=0)return {ok:false,msg:'행동력이 없습니다'};if(usesAP(me.nation))N.ap--;
   const g=Math.max(0,Math.round(3+ST(me,'cha')/16+rnd(0,3)-(grudgeOf(o,me.nation)>20?4:0)));const b0=bondOf(me,o);addBond(me,o,g);if(o.nation===me.nation)o.loyalty=Math.min(100,o.loyalty+1);
   return {ok:true,msg:`${cJo(me.name,'이','가')} ${cJo(o.name,'과','와')} ${pick(TALKS)}. 친밀 +${bondOf(me,o)-b0} (${bondOf(me,o)})${compat(me,o)>0?' — 말이 잘 통한다':compat(me,o)<0?' — 어쩐지 말이 겉돈다':''}`};}
+// 사서 준 선물도 그 사람의 소지품이 된다 (지닐 자리가 없으면 집에 둔다)
+function presentPut(o,p){if(p.it){if((o.items||[]).length<ITEM_HOLD)o.items=[...(o.items||[]),p.it];}else if(p.w){if(wineN(o,p.w)<WINE_MAX)o.wine={...(o.wine||{}),[p.w]:wineN(o,p.w)+1};}else if(p.silk)o.bag={...(o.bag||{}),silk:Math.min(BAGS.silk.max,bagN(o,'silk')+p.silk)};}
 function giftTo(meId,oId,k){const me=OFF(meId),o=OFF(oId),N=G.nations[me.nation],p=PRESENTS[k];const err=meetCheck(me,o);if(err)return {ok:false,msg:err};if(!p)return {ok:false,msg:'무엇을 줄지 고르세요'};
   if(p.gold&&N.gold<p.gold)return {ok:false,msg:lackMsg('gold')};if(p.silk&&(N.silk||0)<p.silk)return {ok:false,msg:'비단이 부족합니다'};
   if(p.gold)at(me.location,()=>{N.gold-=p.gold;});if(p.silk)N.silk-=p.silk;
-  const g=Math.round(p.base*(p.likes&&p.likes===o.role?1.6:1)*rnd(.8,1.2));const b0=bondOf(me,o);addBond(me,o,g);if(o.nation===me.nation)o.loyalty=Math.min(100,o.loyalty+g/4);
+  presentPut(o,p);const g=Math.round(p.base*(p.likes&&p.likes===o.role?1.6:1)*rnd(.8,1.2));const b0=bondOf(me,o);addBond(me,o,g);if(o.nation===me.nation)o.loyalty=Math.min(100,o.loyalty+g/4);
   return {ok:true,msg:`${cJo(me.name,'이','가')} ${o.name}에게 ${cJo(p.name,'을','를')} 건넸다${p.likes===o.role?' — 무척 기뻐한다':''}. 친밀 +${bondOf(me,o)-b0} (${bondOf(me,o)})`};}
 // 사로잡기 (내가 잡은 인물은 처분 창에 띄운다)
 function capture(o,by){if(o.items&&o.items.length&&G.nations[by]){treasury(by).push(...o.items);if(by===G.player)logMsg('사로잡은 '+o.name+'의 소지품('+o.items.map(i=>ITEMS[i]?ITEMS[i].name:i).join('·')+')을 도읍 보물고에 들였다.');o.items=[];}o.status='captive';o.captor=by;o.marching=false;if(!G.captives.includes(o.id))G.captives.push(o.id);if(by===G.player)(G.newCaptives=G.newCaptives||[]).push(o.id);}
@@ -734,8 +736,13 @@ const payOf=r=>upkeep(r.troops)*dunMul(r)*(1+omR(r,'pay')),eatOf=r=>foodUse(r.tr
 const marchFoodNeed=(troops,hops)=>Math.round(foodUse(troops)*(Math.max(1,hops)+.5));
 const marchFoodDefault=(troops,hops)=>Math.round(foodUse(troops)*(Math.max(1,hops)+2));
 const supplyMonths=(food,troops)=>{const u=foodUse(troops);return u>0?food/u:99;};
-// 한 군대를 이끌 수 있는 지휘관 수: 병력 1,000명당 1명 (최소 2명, 최대 10명)
-const commanderCap=n=>clampN(Math.ceil((n||0)/1000),2,10);
+// 한 군대를 이끌 수 있는 지휘관 수 (최소 3명, 최대 10명)
+// 고을 규모로 정한다: 기본 3명 + 주민 12,000명마다 1명(넷까지) + 성벽·상업·농업의 합이 90을 넘으면 50마다 1명(셋까지). 병사가 아주 많으면 1,000명당 1명까지 더 데려간다
+const townLv=r=>r?clampN(3+Math.min(4,Math.floor((r.pop||0)/12000))+clampN(Math.floor(((r.wall||0)+(r.comm||0)+(r.agri||0)-90)/50),0,3),3,10):3;
+const TOWN_SZ=l=>l>=9?'큰 도성':l>=7?'큰 고을':l>=5?'중간 고을':'작은 고을';
+const commanderCap=(n,r)=>clampN(Math.max(Math.ceil((n||0)/1000),townLv(r)),3,10);
+function capWhy(r){const l=townLv(r),p=r?r.pop||0:0,d=r?Math.round((r.wall||0)+(r.comm||0)+(r.agri||0)):0,pn=Math.min(4,Math.floor(p/12000)),dn=clampN(Math.floor((d-90)/50),0,3),nx=[];if(pn<4)nx.push(`주민 ${fmt((pn+1)*12000)}명`);if(dn<3)nx.push(`성벽·상업·농업 합 ${90+(dn+1)*50}`);
+  return `<span class="cap-why" title="기본 3명 · 주민 12,000명마다 +1 (지금 ${fmt(p)}명) · 성벽+상업+농업이 90을 넘으면 50마다 +1 (지금 ${d}) · 병사가 많으면 1,000명당 1명까지">🏘 ${TOWN_SZ(l)} <b>${l}명</b>${l<10&&nx.length?` · 다음: ${nx.join(' 또는 ')}`:''}</span>`;}
 // 계급 순서: 왕이 맨 위(-1), 관등이 높을수록 작은 수
 function rankIdx(o){if(!o)return 99;if(o.king)return -1;try{return rankTier(o);}catch(e){return 50;}}
 // 내가 왕이 아니면 왕이나 나보다 높은 이를 출정에 넣으려면 건의해야 한다

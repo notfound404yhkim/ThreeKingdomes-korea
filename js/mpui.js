@@ -56,7 +56,7 @@ function mpBegin(){MP.phase='act';MPI.ready=false;MPI.deadline=0;MPI.ap=null;MPI
 
 // ---------- 방 참가하기 (방 코드로) ----------
 async function mpEnter(){const a=await mpNickAsk('🔑 방 참가하기','<p>방장이 알려 준 여섯 글자 코드를 넣으세요.</p>',{ok:'참가하기',code:true});if(!a)return;mpBox('<h2>방에 참가하는 중…</h2><p class="muted">방장의 컴퓨터를 찾고 있습니다. 길면 20초쯤 걸립니다.</p><div class="modal-btns"><button data-x>취소</button></div>').querySelector('[data-x]').onclick=()=>{mpClose();mpOff('mp-room');};
-  mpWire();MP.host=false;MP.nick=a.nick;MP.code=a.code;MPI.room=true;try{MP.hostLink=await mpnJoin(a.code);mpnSend(MP.hostLink,{t:'hello',nick:a.nick,v:MPN_VER});mpBox('<h2>들어왔습니다</h2><p class="muted">방장에게서 판을 받는 중…</p>');}
+  mpWire();MP.host=false;MP.nick=a.nick;MP.code=a.code;MPI.room=true;try{MP.hostLink=await mpnJoin(a.code);mpnSend(MP.hostLink,{t:'hello',nick:a.nick,v:mpnV()});mpBox('<h2>들어왔습니다</h2><p class="muted">방장에게서 판을 받는 중…</p>');}
   catch(e){if(!MPI.room)return;mpClose();const el=mpBox(`<h2>들어가지 못했습니다</h2><p>${mpErr(e)}</p><div class="modal-btns"><button data-x>닫기</button><button class="primary" data-r>다시 하기</button></div>`);el.querySelector('[data-x]').onclick=()=>mpOff('mp-room');el.querySelector('[data-r]').onclick=mpEnter;}}
 // 받은 세계를 펼친다
 function mpAdopt(S,k,my,seq){const sq=Math.max(seq||0,MP.seqMine||0);G={...S,...(k||{}),seq:sq};resetDynamicNations();restoreDynamicNations();bindAll();installAP();if(G.customScen&&typeof ceSc==='function')try{Object.assign(ceSc(),mpClone(G.customScen));}catch(e){}G.spendAt=null;MP.my=my;MP_CUR=my;if(typeof MV!=='undefined')MV.overlayKey='';}
@@ -92,7 +92,7 @@ function mpRecv(link,m){
   if(!MP.host){if(m.to!=null&&m.to!==MP.my)return;return mpGot(m,m.from!=null?m.from:0);}
   const seat=MPI.link.get(link);
   if(seat==null){// 아직 자리가 없는 손님
-    if(m.t==='hello'){if(m.v!==MPN_VER)return mpnSend(link,{t:'no',why:'게임 판이 서로 다릅니다. 모두 같은 새 판으로 맞춰 주세요.'});{const why=mpWhyNot(String(m.nick||'손님').slice(0,10));if(why)return mpnSend(link,{t:'no',why});}MPI.guests.set(link,{nick:String(m.nick||'손님').slice(0,10),me:null});mpnSend(link,mpWorldMsg());mpRoomDraw();if(MP.on)mpSay(`👋 ${MPI.guests.get(link).nick} 님이 방에 들어와 인물을 고르고 있습니다`);return;}
+    if(m.t==='hello'){if(m.v!==mpnV())return mpnSend(link,{t:'no',why:`게임 판이 서로 다릅니다. 방장은 ${mpnWhen(mpnV())}, 나는 ${mpnWhen(m.v)}입니다. 모두 같은 새 판으로 맞춘 뒤 다시 들어오세요.`});{const why=mpWhyNot(String(m.nick||'손님').slice(0,10));if(why)return mpnSend(link,{t:'no',why});}MPI.guests.set(link,{nick:String(m.nick||'손님').slice(0,10),me:null});mpnSend(link,mpWorldMsg());mpRoomDraw();if(MP.on)mpSay(`👋 ${MPI.guests.get(link).nick} 님이 방에 들어와 인물을 고르고 있습니다`);return;}
     const g=MPI.guests.get(link);if(!g)return;
     if(m.t==='pick'){const o=m.me?OFF(+m.me):null;g.me=null;if(o&&o.status==='active'&&!mpTaken().includes(o.id)&&realPick(o.nation))g.me=o.id;else if(m.me)return mpnSend(link,{...mpWorldMsg(),again:true});for(const [l,x] of MPI.guests)if(x!==g&&!x.me)mpnSend(l,mpWorldMsg());mpRoomDraw();if(MP.on&&g.me)mpJoinNow();}
     return;}

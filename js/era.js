@@ -32,7 +32,7 @@ function eraStart(){const f=eraFind,jm=f('고주몽'),so=f('소서노'),bi=f('�
 {const _ng=newGame;newGame=function(opt){const r=_ng.apply(this,arguments);if(G&&G.scenario==='bc37')try{eraStart();}catch(e){console.error(e);}return r;};}
 function eraJoin(n,d,age,loc,loy){const o=newOfficer(n,{...d,age,famous:true,loyalty:loy,location:loc});o.merit=0;o.health=90;const rs=ranksOf(n);o.rank=rs[rs.length-1].id;if(typeof skillsOf==='function')skillsOf(o);return o;}
 // 유리: 부러진 칼 도막을 들고 아버지를 찾아온다
-function eraYuri(){const E=G.era;if(E.yuri||G.year<-18||G.year===-18&&G.month<4)return;E.yuri=true;const f=eraFind('고주몽'),jm=f&&f.king?f:null,k=jm||kingOf('고구려');if(!k||!realNation(k.nation)||eraFind('유리'))return;const n=k.nation,cap=G.nations[n].capital;
+function eraYuri(){const E=G.era;if(E.yuri||G.year<-18||G.year===-18&&G.month<4||!G.nations['고구려'])return;E.yuri=true;const f=eraFind('고주몽'),jm=f&&f.king?f:null,k=jm||kingOf('고구려');if(!k||!realNation(k.nation)||eraFind('유리'))return;const n=k.nation,cap=G.nations[n].capital;
   const y=eraJoin(n,{name:'유리',role:'장군',stats:{lead:72,war:74,int:68,pol:70,cha:78}},18,cap,96);if(jm)(k.children=k.children||[]).push({name:'유리',born:G.year-18,role:'왕자',joined:true,id:y.id});linkKin(k,y);addBond(k,y,40);
   for(const [nm,role,st] of [['옥지','장군',{lead:66,war:72,int:56,pol:50,cha:60}],['구추','장군',{lead:64,war:70,int:58,pol:52,cha:60}],['도조','책사',{lead:56,war:54,int:68,pol:68,cha:62}]]){const o=eraJoin(n,{name:nm,role,stats:st},20,cap,88);addBond(y,o,45);}
   for(const nm of ['비류','온조']){const o=eraFind(nm);if(o&&o.nation===n&&o.id!==G.me)o.loyalty=Math.max(0,o.loyalty-15);}
@@ -44,13 +44,13 @@ function eraFound(on){const r=eraLand();if(!r)return false;const old=on.nation,w
   const _rn=rebelName;rebelName=()=>'백제';try{foundNation(r,on,'어머니 소서노와 형 비류, 따르는 신하들을 데리고 남쪽으로 내려와');}finally{rebelName=_rn;}
   for(const o of go)if(o!==on){o.nation='백제';o.location=r.id;o.loyalty=88;o.rank=null;o.traitorTo=null;o.busy=false;}const B=G.nations['백제'];B.aggro=.7;r.troops=splitTroops('백제',Math.max(800,troopsSum(r.troops)));
   at(r.id,()=>{B.gold+=400;B.food+=1500;});const rel=(a,v)=>{if(G.nations[a]&&a!=='중립')G.nations[a].relations['백제']=B.relations[a]=v;};rel(old,30);rel(was,10);if(typeof MV!=='undefined'){MV.dirty=true;MV.overlayKey='';}return true;}
-function eraOnjo(){const E=G.era;if(E.onjo||G.year<-17||G.year===-17&&G.month<3)return;E.onjo=true;const on=eraFind('온조');if(!on||on.king||on.id===G.me||(typeof isMeAny==='function'&&isMeAny(on.id))||G.nations['백제']&&G.nations['백제'].alive||!realNation(on.nation)||!eraLand())return;
+function eraOnjo(){const E=G.era;if(E.onjo||G.year<-17||G.year===-17&&G.month<3||!G.nations['고구려'])return;E.onjo=true;const on=eraFind('온조');if(!on||on.king||on.id===G.me||(typeof isMeAny==='function'&&isMeAny(on.id))||G.nations['백제']&&G.nations['백제'].alive||!realNation(on.nation)||!eraLand())return;
   if(isPlayer(on.nation)&&isKing()&&!G.mp){G.pending=G.pending||[];G.pending.push({kind:'match',onjo:on.id});return;}eraFound(on);}
 async function eraOnjoAsk(ev,next){const on=OFF(ev.onjo);if(!on||on.status!=='active'||!isPlayer(on.nation)||!eraLand())return next&&next();
   const v=await ask('🚩 온조가 남쪽으로 떠나려 합니다',`<div class="nd-head">${portraitHTML(on,64)}<div><b>${esc(on.name)}</b> ${personaTag(on)}<br><small class="muted">충성 ${Math.round(on.loyalty)}</small></div></div><p>"형님과 어머니를 모시고 남쪽으로 내려가 새 땅에 나라를 세우고자 합니다. 허락해 주십시오."</p><p class="small muted">보내 주면 온조·비류·소서노·오간·마려가 ${esc(eraLand().displayName)}에서 백제를 세우고 우리와 사이가 좋습니다. 붙잡으면 나라에 남지만 마음이 멀어져 등을 돌리기 쉬워집니다.</p>`,[{label:'붙잡는다',value:0},{label:'보내 준다',value:1,cls:'primary'}]);
   if(v)eraFound(on);else{for(const nm of ['온조','비류']){const o=eraFind(nm);if(o&&isPlayer(o.nation)&&o.id!==G.me){o.loyalty=Math.max(0,o.loyalty-20);o.dis=3;}}logMsg('온조와 비류를 붙잡았다. 두 사람의 얼굴빛이 어둡다.','big');}refreshAll();next&&next();}
 {const _md=matchDialog;matchDialog=function(ev,next){if(ev&&ev.onjo)return eraOnjoAsk(ev,next);return _md.apply(this,arguments);};}
-{const _ev=events;events=function(){const r=_ev.apply(this,arguments);if(G.scenario==='bc37'&&(typeof worldPass!=='function'||worldPass()))try{G.era=G.era||{};eraYuri();eraOnjo();}catch(e){console.error(e);}return r;};}
+{const _ev=events;events=function(){const r=_ev.apply(this,arguments);if((G.scenario==='bc37'||G.scenario==='bc40')&&(typeof worldPass!=='function'||worldPass()))try{G.era=G.era||{};eraYuri();eraOnjo();}catch(e){console.error(e);}return r;};}
 
 // ---------- 기원전 18년 ----------
 // 처음 사이: 유리와 온조는 이복형제, 대소는 주몽의 아들들을 미워한다. 송양의 딸이 유리의 왕후이고, 남해는 혁거세의 태자다

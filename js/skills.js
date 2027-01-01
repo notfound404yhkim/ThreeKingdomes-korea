@@ -191,7 +191,7 @@ const SHOP_SPECIAL={
   수산:['pearl','glasscup','geography']
 };
 const ITEM_IDS=Object.keys(ITEMS);
-const ITEM_HOLD=3;// 한 사람이 지닐 수 있는 수
+const ITEM_HOLD=5;// 한 사람이 지닐 수 있는 수
 const itemsOf=o=>o.items||(o.items=[]);
 // 보물고는 고을마다 따로 있다 (왕과 그 고을 태수가 관리) · treasury(n)은 도읍 보물고
 const vaultOf=r=>{r=typeof r==='object'?r:R(r);if(!r)return [];if(r.vaultOwner===undefined)r.vaultOwner=r.owner;const v=r.vault||(r.vault=[]);const N=G.nations[r.owner];if(N&&N.capital===r.id&&N.items&&N.items.length){v.push(...N.items);N.items=[];}return v;};
@@ -201,11 +201,11 @@ const vaultsOf=n=>regionsOf(n).filter(r=>vaultOf(r).length);
 // 그 고을의 주인 노릇: 왕, 또는 바로 그 고을의 태수 (머물기만 하는 인물은 아니다)
 const isRuler=rid=>{const r=R(rid);return !!(r&&r.owner===G.player&&(isKing()||r.governor===G.me));};
 const canVault=isRuler;const NO_VAULT={ok:false,msg:'보물고는 왕과 그 고을 태수만 다룰 수 있습니다'};
-function itemBonus(o,k){let s=0;for(const id of o&&o.items||[]){const it=ITEMS[id];if(it&&it.stats&&it.stats[k])s+=it.stats[k];}return s;}
+function itemBonus(o,k){return 0;}// 셈은 wares.js
 const itemTag=id=>{const it=ITEMS[id];if(!it)return '';const st=itemStatTxt(id);return `<span class="item-tag" title="${it.name} (${it.kind}): ${it.desc}">${it.icon} ${it.name} <small>${st}${it.skill?' · '+SKILLS[it.skill].name:''}</small></span>`;};
 // 보물 카드: 큰 아이콘(종류별 바탕색) + 이름·능력치·특기
 const ITEM_KIND_COL={보물:'#5d4590',무기:'#7e3426',갑옷:'#3f5468',말:'#6a4c2a',책:'#2c5a48'};
-const itemStatTxt=id=>{const it=ITEMS[id];return [...(it.mor?['사기+'+it.mor]:[]),...Object.entries(it.stats||{}).map(([k,v])=>STAT_NAMES[k]+'+'+v)].join(' ');};// 사기: 애장품 (goods.js)
+const itemStatTxt=id=>{const it=ITEMS[id];return [...(it.mor?['사기+'+it.mor]:[]),...Object.entries(it.stats||{}).map(([k,v])=>STAT_NAMES[k]+(v<0?'−'+-v:'+'+v))].join(' ');};// 사기: 애장품 (goods.js)
 const itemCard=(id,extra='')=>{const it=ITEMS[id];if(!it)return '';return `<div class="item-card"><div class="ic-ico" style="background:${ITEM_KIND_COL[it.kind]||'#555'}">${it.icon}</div><div class="ic-body"><div><b>${it.name}</b> <span class="ic-kind">${it.kind}</span></div><div class="ic-st">${itemStatTxt(id)}${it.skill?` · <span class="ic-sk">${SKILLS[it.skill].icon} ${SKILLS[it.skill].name} 특기</span>`:''}</div>${extra}</div></div>`;};
 const itemValue=id=>Math.round((ITEMS[id]?ITEMS[id].price:300)/60);// 친밀·충성 오름 폭의 바탕
 function randomItem(maxPrice){const ids=ITEM_IDS.filter(id=>ITEMS[id].price<=(maxPrice||9999)&&!ITEMS[id].special);const w=ids.map(id=>1500/ITEMS[id].price);let x=Math.random()*w.reduce((a,b)=>a+b,0);for(let i=0;i<ids.length;i++){x-=w[i];if(x<=0)return ids[i];}return ids[0];}

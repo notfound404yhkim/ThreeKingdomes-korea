@@ -23,7 +23,7 @@ function mgCrewDialog(id){const o=OFF(id);if(!o)return;const k=mgKnown(o),me=meO
 // 다른 파일이 더하는 물건(탕약·마지·밀서)은 DET_BAG 에 [(인물)=>HTML] 로 넣는다
 const DET_BAG=[];
 function detGemHTML(o){const L=itemsOf(o),mine=o.id===G.me,bag=DET_BAG.map(f=>{try{return f(o,mine)||'';}catch(e){console.error(e);return '';}}).join('');
-  return `<div class="cmd det-gem" style="margin-top:10px"><h4>💎 지닌 보물 <span class="small muted">${L.length} / ${ITEM_HOLD}</span></h4>${L.length?`<div class="dg-l">${L.map(id=>itemCard(id,ITEMS[id]?`<div class="small muted">${esc(ITEMS[id].desc)}</div>`:'')).join('')}</div>`:'<p class="small muted">지닌 보물이 없습니다.</p>'}${bag}</div>`;}
+  return `<div class="cmd det-gem" style="margin-top:10px"><h4>💎 소지품 <span class="small muted">${L.length} / ${ITEM_HOLD}</span></h4>${L.length?`<div class="dg-l">${L.map(id=>itemCard(id,ITEMS[id]?`<div class="small muted">${esc(ITEMS[id].desc)}</div>`:'')).join('')}</div>`:'<p class="small muted">지닌 물건이 없습니다.</p>'}${bag}</div>`;}
 {const _od=officerDetail;officerDetail=function(id){const r=_od.apply(this,arguments),o=OFF(id),box=$('modal-box');if(!o||!box||!box.querySelector('.det'))return r;
   const cols=box.querySelector('.det-cols');if(cols&&!box.querySelector('.det-gem'))cols.insertAdjacentHTML('afterend',detGemHTML(o));
   const its=box.querySelector('.det-items');if(its)its.onclick=()=>{const g=box.querySelector('.det-gem');if(g)g.scrollIntoView({block:'center',behavior:'smooth'});};

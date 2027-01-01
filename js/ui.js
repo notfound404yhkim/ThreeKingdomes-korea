@@ -51,7 +51,7 @@ const scenYear=y=>(y<=0?yrBC(y):yrT(y))+'년';
 function titleInit(){
   $('scenarios').innerHTML=SCENARIOS.filter(s=>s.id!=='custom').sort((a,b)=>a.year-b.year).map(s=>`<button class="scen${s.year<=0?' scen-bc':''}" data-id="${s.id}"><span class="yr">${scenYear(s.year)}</span><b>${scT(s.title)}</b></button>`).join('')+(SCENARIOS.some(s=>s.id==='custom')?'<button class="scen scen-custom" data-id="custom" title="동방군웅 — 나라·땅·인재를 직접 배치하는 가상 시나리오 (두 번 누르면 편집)"><span class="yr">✏ 가상</span><b>동방군웅</b></button>':'');
   $('scenarios').style.setProperty('--scen-n',Math.ceil($('scenarios').children.length/2));
-  $('scenarios').querySelectorAll('.scen').forEach(b=>b.onclick=()=>{UI.opt.scenario=b.dataset.id;UI.opt.playAs=null;titleRefresh();});
+  $('scenarios').querySelectorAll('.scen').forEach(b=>b.onclick=()=>{UI.opt.scenario=b.dataset.id;UI.opt.playAs=null;const ld=SCENARIOS.find(s=>s.id===b.dataset.id);if(ld&&ld.lead)UI.opt.nation=ld.focus;titleRefresh();});
   $('btn-start').onclick=()=>{const nm=$('king-name').value.trim();UI.opt.role=UI.opt.wander?'wander':$('role').value;if(UI.opt.wander){const sc=SCENARIOS.find(s=>s.id===UI.opt.scenario);const sr=UI.opt.startRegion||wanderDefaultStart(sc);UI.opt.startRegion=sr;const ow=sc.owners[sr]||MAP_DEF.regions[sr-1].owner;UI.opt.nation=ow!=='중립'&&scenNations(sc).includes(ow)?ow:(scenNations(sc).find(isMajor)||scenNations(sc)[0]);UI.opt.playAs=null;}if(UI.opt.role==='king'){UI.opt.kingName=nm;UI.opt.myName='';}else{UI.opt.kingName='';UI.opt.myName=nm;}UI.opt.difficulty=$('difficulty').value;startGame();};
   $('btn-next').onclick=()=>titleStep(2);$('btn-back').onclick=()=>titleStep(1);$('btn-next2').onclick=()=>titleStep(3);$('btn-wander1').onclick=()=>{UI.opt.wander=true;UI.opt.playAs=null;titleStep(3);};$('btn-back3').onclick=()=>titleStep(2);
   $('btn-load-title').onclick=()=>saveDialog(true);
@@ -73,7 +73,7 @@ function titleStep(n){$('title-step1').hidden=n!==1;$('title-step2').hidden=n!==
 function titleRefresh(){
   if(UI.screen==='title'&&typeof titleTrack==='function')musicPlay(titleTrack());
   const sc=SCENARIOS.find(s=>s.id===UI.opt.scenario);
-  if(!scenNations(sc).includes(UI.opt.nation))UI.opt.nation=scenNations(sc).find(isMajor)||scenNations(sc)[0];
+  if(!scenNations(sc).includes(UI.opt.nation))UI.opt.nation=(sc.lead&&sc.focus)||scenNations(sc).find(isMajor)||scenNations(sc)[0];
   $('scenarios').querySelectorAll('.scen').forEach(b=>b.setAttribute('aria-pressed',b.dataset.id===sc.id));
   scenPreview(sc);
   {const n=UI.opt.nation,df=scenDifficulty(sc,n),cnt=MAP_DEF.regions.filter(d=>(sc.owners[d.id]||d.owner)===n).length,offs=(scenPower(sc)[n]||{offs:0}).offs,al=(sc.alliances||[]).filter(p=>p.includes(n)).map(p=>p.find(x=>x!==n));
@@ -264,7 +264,7 @@ const scenColor=(sc,n)=>{if(sc.pal)return sc.pal[n]||'#888888';if(sc.owners&&sc.
 function scenPreview(sc){
   const focus=sc.focus||MAJORS.find(n=>sc.title.includes(n)||sc.desc.slice(0,30).includes(n))||UI.opt.nation;
   $('scen-preview').style.backgroundImage=`url("${encodeURI(scenePath(focus,'palace'))}")`;
-  const showYear=sc.year<=0||/^\d+년/.test(sc.title);const hint='<span class="sp-hint">지도에서 나라를 누르면 고르고, <b>두 번 누르면</b> 바로 다음으로</span>';$('sp-head').innerHTML=`${sc.full?'':hint}${esc(sc.full||scT(sc.title))}<small>${sc.full?hint:''}${showYear?scenYear(sc.year)+' · ':''}${(sc.late?scenNations(sc).filter(isMajor):MAJORS).slice(0,3).map(n=>`${n} ${esc(sc.rulers[n]?sc.rulers[n].name:'')}`).join(' · ')}</small>`;
+  const showYear=sc.year<=0||/^\d+년/.test(sc.title);const hint='<span class="sp-hint">지도에서 나라를 누르면 고르고, <b>두 번 누르면</b> 바로 다음으로</span>';$('sp-head').innerHTML=`${sc.full?'':hint}${esc(sc.full||scT(sc.title))}<small>${sc.full?hint:''}${showYear?scenYear(sc.year)+' · ':''}${(sc.late?scenNations(sc).filter(n=>isMajor(n)||sc.lead&&n===sc.focus):MAJORS).slice(0,3).map(n=>`${n} ${esc(sc.rulers[n]?sc.rulers[n].name:'')}`).join(' · ')}</small>`;
   $('sp-desc').textContent=sc.desc;
   // 땅 주인 세기
   const own={};for(const d of MAP_DEF.regions){const o=sc.owners[d.id]||d.owner;own[o]=(own[o]||0)+1;}
@@ -1055,7 +1055,7 @@ function marchDialog(from,to){
   modal(`<h2>⚔ 출정 편성</h2>${thr.length?`<div class="intel" style="border-color:#e0634e;margin-bottom:6px"><b class="red">⚠ 적군이 우리 고을을 노립니다:</b> ${thr.map(m=>reinforceSrc(m.to).length?`<a href="#" onclick="closeModal();reinforceDialog(${m.to});return false">${esc(R(m.to).displayName)} 🛡 원군 보내기</a>`:esc(R(m.to).displayName)).join(' · ')} <span class="small muted">(출정은 적 고을을 치는 명령이고, 지키려면 원군을 보냅니다)</span></div>`:''}
     <div class="line" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>출발지</b><select id="mf">${srcs.map(r=>`<option value="${r.id}" ${r===a?'selected':''}>${esc(r.displayName)} (병력 ${fmt(troopsSum(r.troops))}${r.id===myRegionId()?' · ★나':''})</option>`).join('')}</select><button id="mf-map">🗺 지도에서 선택</button><span class="small muted">${isKing()?'왕은 어느 고을의 군대든 움직일 수 있습니다':ruleDomain().size?'내 관할 고을의 군대를 움직일 수 있습니다':'내가 있는 고을의 군대만, 왕의 허락을 받아 움직일 수 있습니다'}</span></div>
     <div class="line" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>출정 목표</b><select id="mt">${targets.map(t=>`<option value="${t.id}" ${t.id===to?'selected':''}>${esc(t.displayName)} (${t.owner}${treaty(G.player,t.owner)?' · '+treaty(G.player,t.owner):''}${hopsOf[t.id]?` · ${hopsOf[t.id]}달 거리`:' · 이웃'})</option>`).join('')}</select><button id="mt-map" title="지도를 보며 고르기">🗺 지도에서 선택</button><span id="mt-info" class="small muted"></span></div>
-    <h3 style="margin:10px 0 4px;font-size:16px">지휘관 <span id="m-cap" class="small" style="font-weight:normal"></span> <span class="small muted" style="font-weight:normal">병력 1,000명당 1명 (최소 2·최대 10명) · ${isKing()?'왕이 직접 출정할 수도 있음':'상위 관직자는 참전 건의를 수락해야 함께 출정할 수 있습니다'}</span></h3>
+    <h3 style="margin:10px 0 4px;font-size:16px">지휘관 <span id="m-cap" class="small" style="font-weight:normal"></span> <span class="small muted" style="font-weight:normal">${capWhy(a)} · ${isKing()?'왕이 직접 출정할 수도 있음':'상위 관직자는 참전 건의를 수락해야 함께 출정할 수 있습니다'}</span></h3>
     <div class="check-list">${offs.map((o,i)=>{const ak=needsAsk(o);return `<label${ak?' class="ask-off"':''}><input type="checkbox" value="${o.id}" ${(offs.some(x=>x.id===G.me)?o.id===G.me:o===offs.find(x=>!needsAsk(x)))?'checked':''}>${portraitHTML(o,30)} ${offName(o)} <span class="muted small">${o.role} · 통솔 ${o.stats.lead} · 무력 ${o.stats.war}</span>${ak?`<span class="ask-tag" title="나보다 높은 분이라 명령할 수 없습니다. 고르면 출정할 때 함께 가자고 건의합니다">🙏 참전 건의 · 수락률 ${Math.round(askOdds(o)*100)}%</span>`:''}</label>`;}).join('')||'<div class="muted">이 고을에 쉬는 장수가 없습니다.</div>'}</div>
     <h3 style="margin:10px 0 4px;font-size:16px">병력 <span class="quick"><button data-fit="1" class="primary" title="목표의 주둔군(아는 만큼)에 맞춰 이길 만큼만 보냅니다">⚖ 적정 편성</button><button data-fit="1.5" title="적정 편성의 1.5배 — 손실을 줄이고 확실히 이깁니다">💪 여유 편성</button><button data-all="1">전군</button><button data-all=".7">70%</button><button data-all=".5">50%</button><button data-all="0">선택 해제</button></span></h3>
     ${keys.length?squadPickHTML(a,keys,'')+`<div hidden>${keys.map(k=>`<input type="range" min="0" max="${a.troops[k]}" step="1" value="0" data-k="${k}"><b data-v="${k}"></b>`).join('')}</div>`:'<div class="muted">병력이 없습니다.</div>'}
@@ -1105,7 +1105,7 @@ function marchDialog(from,to){
         const have=[...tSl()].reduce((s,x)=>s+(+x.max),0),f=Math.min(1,want/Math.max(1,have)),sent=selFrac(f);
         $('m-fit').textContent=`⚖ ${how} 주둔군 약 ${fmt(foe)}명${isSiege(t)?' · 성벽 '+Math.round(t.wall):''} → ${fmt(want)}명 이상 필요 · ${want>have?`가진 병력이 모자라 모두(${fmt(sent)}명) 보냅니다`:`부대 단위로 ${fmt(sent)}명을 골랐습니다`}`;upd();});
       // 지휘관 수 한도: 보내는 병력에 따라
-      const capChk=()=>{const tot=[...tSl()].reduce((s,x)=>s+(+x.value),0),cap=commanderCap(tot),cs=[...box.querySelectorAll('.check-list input')];let on=cs.filter(c=>c.checked);
+      const capChk=()=>{const tot=[...tSl()].reduce((s,x)=>s+(+x.value),0),cap=commanderCap(tot,a),cs=[...box.querySelectorAll('.check-list input')];let on=cs.filter(c=>c.checked);
         if(on.length>cap)on.slice(cap).forEach(c=>c.checked=false),on=on.slice(0,cap);cs.forEach(c=>c.disabled=!c.checked&&on.length>=cap);$('m-cap').innerHTML=`<b style="color:#ffe9a8">${on.length}/${cap}명</b>`;};
       const upd0=upd;upd=()=>{upd0();capChk();cmdPetShow($('m-pet'),$('m-go'),'march',petX(),'출정 명령 (행동력 1)',N.ap<=0);};box.querySelectorAll('.check-list input').forEach(c=>c.onchange=()=>{squadPickLink(box,c.value,c.checked);upd();});box.querySelectorAll('[data-sq]').forEach(c=>c.onchange=()=>upd());
       {const on=[...box.querySelectorAll('.check-list input:checked')];on.forEach(c=>squadPickLink(box,c.value,true));if(!box.querySelector('[data-sq]:checked'))selFrac(.7,true);}/* 처음: 고른 장수가 맡은 부대, 없으면 7할 */
@@ -1113,7 +1113,7 @@ function marchDialog(from,to){
       box.querySelectorAll('[data-fd]').forEach(b=>b.onclick=()=>{const trs={};tSl().forEach(s=>trs[s.dataset.k]=+s.value);const hp=hopsOf[+$('mt').value]||0,fs=$('m-food'),k=b.dataset.fd;
         fs.value=k==='max'?fs.max:Math.min(+fs.max,k==='need'?Math.ceil(marchFoodNeed(trs,hp)/10)*10:Math.round(foodUse(trs)*(Math.max(1,hp)+.5+(+k))));fs.dataset.touched=1;upd();});$('mt').onchange=()=>{$('m-fit').textContent='';fitGear();upd();};bindAddRows(box,upd);fitGear();upd();
       $('m-go').onclick=()=>cmdPetGo('march',petX(),say=>{const tr={},gear={};tSl().forEach(s=>tr[s.dataset.k]=+s.value);gSl().forEach(s=>gear[s.dataset.g]=+s.value);
-        const ids=[...box.querySelectorAll('.check-list input:checked')].map(c=>+c.value).slice(0,commanderCap(Object.values(tr).reduce((a,b)=>a+b,0)));
+        const ids=[...box.querySelectorAll('.check-list input:checked')].map(c=>+c.value).slice(0,commanderCap(Object.values(tr).reduce((x,y)=>x+y,0),a));
         // 윗사람은 건의해서 받아들여야 함께 간다
         const aj=askJoin(ids);if(aj.no.length){toast(`${aj.no.map(o=>o.name).join('·')}이(가) 건의를 받아들이지 않았습니다`,3500);logMsg(`출정 건의: ${aj.no.map(o=>o.name).join('·')}이(가) 함께 가기를 거절했다.`);}
         const acc=ids.filter(id=>needsAsk(OFF(id))&&aj.ok.includes(id));if(acc.length)logMsg(`출정 건의: ${acc.map(id=>OFF(id).name).join('·')}이(가) 건의를 받아들여 함께 출정한다.`,'big');
@@ -1430,7 +1430,7 @@ function silkShopHTML(r){if(isWander()||r.owner!==G.player)return '';const rt=gr
     <div class="grain-rate"><span>🧵 1필 사기 <b>${fmt(Math.round(rt.silkBuy))}</b>금</span><span>🧵 1필 팔기 <b>${fmt(Math.round(rt.silkSell))}</b>금</span><span class="small muted">가진 비단 ${fmt(have)}필 · 창고 금전 ${fmt(r.gold||0)}</span></div>
     <div class="grain-row"><b>비단</b><input id="gr-silk" type="number" min="1" step="1" value="5" style="width:60px">필 <button class="primary" onclick="grainDo('silkBuy')" ${left<=0||(r.gold||0)<rt.silkBuy?'disabled':''}>사기</button><button onclick="grainDo('silkSell')" ${left<=0||!(have>0)?'disabled':''}>팔기</button></div>`;}
 function shopTab(k){UI.shopTab=k;renderPlace();sfx('click');}
-function shopHTML(r){const L=SHOP_TABS.map(([k,n,f])=>[k,n,f(r)]).filter(x=>x[2]),on=L.find(x=>x[0]===UI.shopTab)||L[0];return `<div class="cmd"><h4>🛒 물건 사고팔기 <span class="small muted">보물 · 장터 물품 · 비단 · 안채 선물 · 금전 ${fmt(Math.round(G.nations[G.player].gold))}${pkOf()?` · 지닌 돈 ${fmt(pkOf())}`:''}</span></h4><div class="cp-tabs">${L.map(x=>`<button class="${x===on?'on':''}" onclick="shopTab('${x[0]}')">${x[1]}</button>`).join('')}</div>${on[2]}${on[0]==='sell'||on[0]==='silk'?'':'<p class="small muted">물건값의 1할은 세금으로 이 고을 금고에 들어갑니다.</p>'}</div>`;}
+function shopHTML(r){const L=SHOP_TABS.map(([k,n,f])=>[k,n,f(r)]).filter(x=>x[2]),on=L.find(x=>x[0]===UI.shopTab)||L[0];return `<div class="cmd"><h4>🛒 물건 사고팔기 <span class="small muted">금전 ${fmt(Math.round(G.nations[G.player].gold))}${pkOf()?` · 지닌 돈 ${fmt(pkOf())}`:''}</span></h4><div class="cp-tabs">${L.map(x=>`<button class="${x===on?'on':''}" onclick="shopTab('${x[0]}')">${x[1]}</button>`).join('')}</div>${on[2]}${on[0]==='sell'||on[0]==='silk'?'':'<p class="small muted">물건값의 1할은 세금으로 이 고을 금고에 들어갑니다.</p>'}</div>`;}
 function gemShopHTML(r){const N=G.nations[G.player],me=meOf(),king=isKing();const l=shopOf(r),sp=shopSpecials(r);const left=3-((G.turn||0)-(r.shopTurn||0));
   const full=!king&&me&&itemsOf(me).length>=ITEM_HOLD;
   return `<p class="small muted">${esc(r.economy)} 고을 · ${left}달 뒤 물건이 바뀝니다. ★ = 이 고을 특산물 (15% 싸다). ${king?'산 물건은 나라 보물고에 들어가 신하에게 하사할 수 있습니다.':(typeof isWander==='function'&&isWander()?'산 물건은 내 소지품이 됩니다. 지니면 능력치가 오르고, 동료에게 선물하거나 계략의 꼬드기기에 쓸 수 있습니다.':'산 물건은 내 소지품이 됩니다. 지니거나, 다른 인물에게 선물하거나, 보물고에 반납할 수 있습니다.')}</p>
@@ -2261,8 +2261,8 @@ async function supplyDialog(dstId){const dst=R(dstId);if(!canSupplyAsk(dstId)){t
     <div class="aid-list">${list.length?list.map(row).join(''):'<p class="small">청할 만한 우리 고을이 없습니다 (우리 땅으로 이어진 다른 고을이 없음).</p>'}</div>${stockLine(dst,st)}`;};
   const p=ask(`🙏 ${dst.displayName} — 물자 지원 요청`,`<div id="sup-box">${body()}</div>`,[{label:'닫기',value:1,cls:'primary'}]);
   const bind=()=>{const box=$('sup-box');if(!box)return;const re=()=>{box.innerHTML=body();bind();};
-    const gi=$('sup-g'),fi=$('sup-f');gi.onchange=()=>{st.g=Math.max(0,+gi.value||0);re();};fi.onchange=()=>{st.f=Math.max(0,+fi.value||0);re();};
-    box.querySelectorAll('[data-supg]').forEach(b=>b.onclick=()=>{st.g=+b.dataset.supg;re();});box.querySelectorAll('[data-supf]').forEach(b=>b.onclick=()=>{st.f=+b.dataset.supf;re();});
+    const gi=$('sup-g'),fi=$('sup-f');gi.onchange=()=>{st.tg=1;st.g=Math.max(0,+gi.value||0);re();};fi.onchange=()=>{st.tf=1;st.f=Math.max(0,+fi.value||0);re();};
+    box.querySelectorAll('[data-supg]').forEach(b=>b.onclick=()=>{const v=+b.dataset.supg;st.g=v&&st.tg?st.g+v:v;st.tg=1;re();});box.querySelectorAll('[data-supf]').forEach(b=>b.onclick=()=>{const v=+b.dataset.supf;st.f=v&&st.tf?st.f+v:v;st.tf=1;re();});
     box.querySelectorAll('[data-supask]').forEach(b=>b.onclick=()=>{const res=supplyAsk(+b.dataset.supask,dstId,st.g,st.f);toast(res.msg,5000);logMsg(res.msg,res.ok?'':'war');if(typeof resSfx==='function')resSfx(res,'deal');re();refreshAll();});};
   bind();await p;refreshAll();}
 

@@ -43,15 +43,18 @@ function mpNewSeatKeys(meId){const o=OFF(meId),n=o.nation,N=G.nations[n];const k
 
 // ---------- 달라진 곳만 주고받기 ----------
 // op = [길, 종류, 값…]   길의 칸이 '#12'면 id가 12인 원소
-const MP_ADD=new Set(['gold','food','_gold','_food','silk','pop']);// 둘이 함께 바꿀 수 있는 수: 더하고 뺀 만큼만 보낸다
-const MP_ADDIN=new Set(['troops','relations','bonds','feuds','band']);
+const MP_ADD=new Set(['gold','food','_gold','_food','silk','pop','pk','coin']);// 둘이 함께 바꿀 수 있는 수: 더하고 뺀 만큼만 보낸다
+const MP_ADDIN=new Set(['troops','relations','bonds','feuds','band','bag','wine','wgift','game']);
+const MP_POUCH=new Set(['bag','wine','wgift','game']);// 주머니: 여럿이 함께 넣고 빼도 더하고 뺀 만큼만 오간다
+const MP_UNIQ=new Set(['shop','kshop','wshop']);// 같은 것이 둘 있을 수 없는 목록 (시장에 나온 물건)
 const mpObj=x=>x!==null&&typeof x==='object';
 const mpClone=x=>x===undefined?undefined:JSON.parse(JSON.stringify(x));
 const mpHasId=a=>a.length>0&&a.every(x=>mpObj(x)&&x.id!=null);
 // 칸 순서가 달라도 같은 것은 같은 글자가 되게. 뺄 것은 글자가 아니라 자료 그대로 보낸다 (받는 쪽에서 따옴표를 바꾸므로)
 const mpKeyOf=x=>JSON.stringify(x,(k,v)=>mpObj(v)&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,q)=>{o[q]=v[q];return o;},{}):v);
 const mpBag=(a)=>{const m=new Map();for(const x of a){const j=mpKeyOf(x);m.set(j,(m.get(j)||0)+1);}return m;};
-const MP_LISTS=new Set(['ronin','captives','bands','marches','convoys','officers','weds','vault','voy','hm']);
+const MP_LISTS=new Set(['ronin','captives','bands','marches','convoys','officers','weds','vault','items','shop','kshop','wshop','voy','hm']);
+const mpStrs=a=>Array.isArray(a)&&a.every(x=>typeof x==='string');
 const mpNmUniq=a=>new Set(a.map(x=>x&&x.name)).size===a.length;
 function mpDiffV(a,b,path,out){
   if(a===b)return;const ta=mpObj(a),tb=mpObj(b);
@@ -64,26 +67,28 @@ function mpDiffV(a,b,path,out){
       const A=mpBag(a),add=[];for(const x of b){const j=mpKeyOf(x);if(A.get(j)>0)A.set(j,A.get(j)-1);else add.push(x);}const del=[];for(const [j,n] of A)for(let i=0;i<n;i++)del.push(JSON.parse(j));if(del.length||add.length)out.push([path,'l',del,add]);return;}
     if(a.length===b.length&&b.length&&mpObj(b[0])){for(let i=0;i<b.length;i++)mpDiffV(a[i],b[i],path.concat(i),out);return;}
     if(JSON.stringify(a)!==JSON.stringify(b))out.push([path,'s',b]);return;}
-  for(const k of Object.keys(b)){const y=b[k];if(y===undefined||typeof y==='function')continue;if(!(k in a)){out.push([path.concat(k),'s',y]);continue;}mpDiffV(a[k],y,path.concat(k),out);}
-  for(const k of Object.keys(a))if(!(k in b)||b[k]===undefined)out.push([path.concat(k),'d']);}
+  for(const k of Object.keys(b)){const y=b[k];if(y===undefined||typeof y==='function'||k==='_harvest')continue;/* _harvest: 화면에 적으려고 그때그때 셈하는 값 */const pa=path[path.length-1],P=path.concat(k);
+    if(!(k in a)||a[k]===undefined){if(MP_POUCH.has(pa)&&typeof y==='number'){if(y)out.push([P,'+',y]);}else if(MP_POUCH.has(k)&&path.length>1&&mpObj(y)&&!Array.isArray(y)){if(Object.values(y).some(v=>v)){out.push([P,'o']);mpDiffV({},y,P,out);}}else if(k==='pk'&&typeof y==='number'){if(y)out.push([P,'+',y]);}else if((k==='items'||k==='vault')&&mpStrs(y)){if(y.length)out.push([P,'l',[],y.slice()]);}else out.push([P,'s',y]);continue;}mpDiffV(a[k],y,P,out);}
+  for(const k of Object.keys(a))if(!(k in b)||b[k]===undefined){if(MP_POUCH.has(path[path.length-1])&&typeof a[k]==='number'){if(a[k])out.push([path.concat(k),'+',-a[k]]);}else if(a[k]!==undefined)out.push([path.concat(k),'d']);}}
 function mpDiff(){installAP();/* 달 중에 새로 생긴 나라의 행동력 칸도 자리마다 따로 (안 하면 한 사람만 다른 값을 갖는다) */const out=[];for(const k of MP_SHARED){if(k in G&&G[k]!==undefined){if(!(k in MP.base))out.push([[k],'s',G[k]]);else mpDiffV(MP.base[k],G[k],[k],out);}else if(k in MP.base)out.push([[k],'d']);}return out;}
 const mpStep=(o,p)=>typeof p==='string'&&p[0]==='#'&&Array.isArray(o)?o.find(x=>x&&String(x.id)===p.slice(1)):typeof p==='string'&&p[0]==='@'&&Array.isArray(o)?o.find(x=>x&&x.name===p.slice(1)):o[p];
 const MP_BADKEY=/^(__proto__|constructor|prototype)$/;
 function mpApplyOne(root,op){const [path,t]=op;if(!Array.isArray(path)||!path.length||path.some(p=>MP_BADKEY.test(p))||!MP_SHARED.has(path[0])||root===G&&path.length===3&&path[0]==='nations'&&path[2]==='ap')return;let o=root;for(let i=0;i<path.length-1;i++){o=mpStep(o,path[i]);if(!mpObj(o))return;}const k=path[path.length-1];
   if(typeof k==='string'&&k[0]==='#'){const i=Array.isArray(o)?o.findIndex(x=>x&&String(x.id)===k.slice(1)):-1;if(i>=0&&t==='s')o[i]=mpClone(op[2]);return;}
   if(t==='s'){o[k]=mpClone(op[2]);return;}if(t==='d'){delete o[k];return;}
-  if(t==='+'){o[k]=(typeof o[k]==='number'?o[k]:0)+op[2];return;}
+  if(t==='o'){if(!mpObj(o[k])||Array.isArray(o[k]))o[k]={};return;}
+  if(t==='+'){o[k]=(typeof o[k]==='number'?o[k]:0)+op[2];if(path[path.length-2]==='game'&&o[k]<=0)delete o[k];return;}
   if(!Array.isArray(o[k]))o[k]=[];const L=o[k];
   if(t==='i'){for(const id of op[2]){const i=L.findIndex(x=>x.id===id);if(i>=0)L.splice(i,1);}for(const x of op[3])if(!L.some(y=>y.id===x.id))L.push(mpClone(x));return;}
   if(t==='n'){for(const n of op[2]){const i=L.findIndex(x=>x&&x.name===n);if(i>=0)L.splice(i,1);}for(const x of op[3])if(!L.some(y=>y&&y.name===x.name))L.push(mpClone(x));return;}
-  if(t==='l'){for(const d of op[2]){const j=mpKeyOf(d),i=L.findIndex(x=>mpKeyOf(x)===j);if(i>=0)L.splice(i,1);}for(const x of op[3])if(mpObj(x)||!L.includes(x))L.push(mpClone(x));}}
+  if(t==='l'){for(const d of op[2]){const j=mpKeyOf(d),i=L.findIndex(x=>mpKeyOf(x)===j);if(i>=0)L.splice(i,1);}for(const x of op[3])if(mpObj(x)||typeof x==='string'&&!MP_UNIQ.has(k)||!L.includes(x))L.push(mpClone(x));}}
 // 겹친 사람 합치기: 재야에 같은 사람이 둘 이상이면 하나로, 두 나라가 같은 달에 함께 데려간 사람은 먼저 온 쪽에만 남긴다
 function roninMerge(){const S=new Map(),out=[];for(const p of G.ronin||[]){const k=p.name+'|'+p.sprite,q=S.get(k);if(!q){S.set(k,p);out.push(p);continue;}if(p.found&&!q.found){q.found=true;q.location=p.location;q.rid=p.rid;}q.bond=Math.max(q.bond||0,p.bond||0)||q.bond;}const n=(G.ronin||[]).length-out.length;if(n)G.ronin=out;return n;}
 function twinMerge(){const S=new Map();let n=0;for(const o of G.officers.slice().sort((a,b)=>a.id-b.id)){if(o.status!=='active'||o.king)continue;const k=[o.name,o.sprite,o.age,o.role].join('|'),q=S.get(k);if(!q){S.set(k,o);continue;}if(isMeAny(o.id)||isMeAny(q.id))continue;for(const r of G.regions)if(r.governor===o.id)r.governor=null;for(const m of G.marches)m.officers=(m.officers||[]).filter(x=>x!==o.id);logTo([o.nation],`👤 ${cJo(o.name,'은','는')} ${o.nation===q.nation?'한 사람이 두 번 적혀 있어 명부를 바로잡았다':`${q.nation}의 부름에 먼저 답해 그리로 갔다`}.`,'event');G.officers=G.officers.filter(x=>x!==o);n++;}return n;}
 {const _et=endTurn;endTurn=async function(){try{roninMerge();if(MPX.on)twinMerge();}catch(e){console.error(e);}return _et.apply(this,arguments);};}
 function mpApply(root,ops){for(const op of ops)try{mpApplyOne(root,op);}catch(e){console.error('op',op,e);}}
 const mpSharedOf=()=>{const o={};for(const k of MP_SHARED)if(G[k]!==undefined)o[k]=G[k];return o;};
-function mpRebase(){installAP();MP.base=mpClone(mpSharedOf());}
+function mpRebase(){installAP();/* 나라 보물을 도읍 보물고로 옮기는 일을 모두가 같은 때에 한다 (따로 하면 둘로 늘어난다) */for(const n in G.nations)if(G.nations[n]&&G.nations[n].items&&G.nations[n].items.length)try{treasury(n);}catch(e){}MP.base=mpClone(mpSharedOf());}
 // 나라가 새로 생기거나 바뀌었을 때 딸린 것들을 다시 잇는다
 function mpRebind(){for(const [n,d] of Object.entries(G.customNations||{})){NATIONS[n]=d;if(!NATION_IDS.includes(n))NATION_IDS.push(n);}bindAll();installAP();if(typeof MV!=='undefined')MV.overlayKey='';}
 // 내 쪽에서 달라진 것 보내기

@@ -38,14 +38,14 @@ const k2=b=>b.k==='wolf'?'늑대 떼가':cJo(BEASTS[b.k].n,'이','가');
 {const _ev=events;events=function(){const r=_ev.apply(this,arguments);try{if(worldPass())beastMonthly();if(seatPass()){const me=meOf(),b=me&&me.location&&!me.travel&&!me.marching&&me.status==='active'&&beastAt(me.location);if(b&&me.bstAsk!==b.id&&!(G.pending||[]).some(e=>e.beast))(G.pending=G.pending||[]).push({kind:'match',beast:me.location});}}catch(e){console.error(e);}return r;};}
 {const _md=matchDialog;matchDialog=function(ev,next){if(!ev||!ev.beast)return _md.apply(this,arguments);beastAsk(ev.beast).then(v=>{next&&next();if(v)beastLater(ev.beast,v);},e=>{console.error(e);next&&next();});};}
 // 알림들이 다 닫힌 뒤에 사냥을 시작한다
-function beastLater(rid,v,n=0){setTimeout(()=>{if(!$('modal').hidden&&n<200)return beastLater(rid,v,n+1);if($('modal').hidden)v===2?beastHire(rid):beastGo(rid);},n?300:500);}
+function beastLater(rid,v,n=0){setTimeout(()=>{if(!$('modal').hidden&&n<200)return beastLater(rid,v,n+1);if($('modal').hidden)v===3?bsDialog(rid):v===2?beastHire(rid):beastGo(rid);},n?300:500);}
 
 /* ---------- 도움을 청하다 ---------- */
 const beastPic=b=>`<img class="bst-pic" src="${encodeURI(posePath(BEASTS[b.k].spr))}" alt="">`;
 const beastNum=b=>`${BEASTS[b.k].n} ${b.n}마리`;
 async function beastAsk(rid){const r=R(rid),b=beastAt(rid),me=meOf();if(!b||!me||me.location!==rid||me.travel)return 0;me.bstAsk=b.id;const B=BEASTS[b.k],why=questCheck(rid),g=huntPurse(r,G.player);sfx(B.snd);
   const v=await ask(`${B.ic} 백성이 도움을 청합니다 — ${esc(r.displayName)}`,`<div class="q-banner bst-ask">${beastPic(b)}<p>촌장이 숨을 헐떡이며 달려와 엎드린다.<br>“${pick(B.ask)}”</p></div><p class="small">${beastNum(b)} · 그냥 두면 달마다 사람이 다치고 민심과 치안이 떨어집니다.${b.hurt?` 지금까지 ${b.hurt}명이 당했습니다.`:''}</p>${why?`<p class="small" style="color:#ffb08a">⚠ ${esc(why)}</p>`:''}`,
-    [{label:'지금은 어렵다',value:0},...(g>=BEAST_HIRE?[{label:`사냥꾼을 보낸다 (금전 ${BEAST_HIRE} · 55%)`,value:2}]:[]),...(why?[]:[{label:'내가 나서겠소! ⚡1',value:1,cls:'primary'}])]);
+    [{label:'지금은 어렵다',value:0},...(typeof bsOf==='function'&&!bsOf(rid)?[{label:'다른 사람을 보낸다',value:3}]:[]),...(g>=BEAST_HIRE?[{label:`사냥꾼을 보낸다 (금전 ${BEAST_HIRE} · 55%)`,value:2}]:[]),...(why?[]:[{label:'내가 나서겠소! ⚡1',value:1,cls:'primary'}])]);
   if(!v)toast('주막 의뢰의 「급한 부탁」에서 다시 맡을 수 있습니다',3500);return v||0;}
 function beastHire(rid){const r=R(rid),b=beastAt(rid),B=b&&BEASTS[b.k];if(!b)return;if(b.hire===G.turn)return toast('이번 달에는 이미 사냥꾼을 보냈습니다');if(huntPurse(r,G.player)<BEAST_HIRE)return toast('금전이 모자랍니다');huntPay(r,G.player,-BEAST_HIRE);let m;
   if(Math.random()<.55){r.beast=null;r.order=Math.min(100,r.order+3);r.loyalty=Math.min(100,r.loyalty+3);m=`사냥꾼들이 ${cJo(B.n,'을','를')} 잡아 돌아왔다 (민심 +3 · 치안 +3)`;actSfx('ok');}else{r.beast={...b,hire:G.turn};m=`사냥꾼들이 ${B.n}에게 쫓겨 빈손으로 돌아왔다`;actSfx('fail');}

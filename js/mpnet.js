@@ -32,6 +32,8 @@ async function mpnEnsureIce(force=false){
   return _mpnIcePromise;
 }
 const MPN_ABC='ABCDEFGHJKMNPQRSTUVWXYZ23456789',MPN_VER=3;
+const MPN_BUILD='20270101204038';// 판 번호: 새로 만들 때마다 바뀐다. 서로 다르면 함께 할 수 없다
+const mpnV=()=>MPN_VER+'.'+MPN_BUILD,mpnWhen=v=>{const b=String(v).split('.')[1]||'';return b.length>=12?`${+b.slice(4,6)}월 ${+b.slice(6,8)}일 ${b.slice(8,10)}:${b.slice(10,12)} 판`:'옛 판';};
 const mpnRand=n=>{const a=new Uint32Array(n);crypto.getRandomValues(a);return [...a].map(x=>MPN_ABC[x%MPN_ABC.length]).join('');};
 const mpnLocal=()=>/[?&]mp=local\b/.test(location.search);
 const mpnPid=code=>'samguk-mp'+MPN_VER+'-'+code;
@@ -198,6 +200,8 @@ async function mpnJoin(code){
       else if(Date.now()-t0>25000){clearInterval(iv);MPN.links.delete(dst);no(new Error('timeout'));}
     },100);
   });
+  // 이어졌으면 접속 정보를 지켜보던 줄은 놓아 준다. 브라우저가 한 서버에 여는 줄은 여섯까지라, 붙들고 있으면 같은 컴퓨터의 다음 사람이 들어오지 못한다
+  for(const fn of MPN._stops||[])try{fn();}catch(e){}MPN._stops=[];
   return dst;
 }
 function mpnStop(){

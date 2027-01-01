@@ -111,7 +111,7 @@ var spIc=k=>uic(SP_IC[k])||(SPECIAL_TROOPS[k]||{}).icon||'';
 /* 내정 명령 단추: 이모지 없이 글자만 있던 명령에 그림을 붙인다 (명령 이름 앞부분 → 그림) */
 Object.assign(UIC_FILE,{cmMarch:'../19_왕의집무실/07_출정',cmMove:'../19_왕의집무실/08_수송',cmGov:'../19_왕의집무실/09_고을_위임'});
 var CMD_ICON=[['징병','conscription'],['훈련','training'],['출정','cmMarch'],['수송','cmMove'],['구휼','cmRelief'],['왕의 집무실','governmentOffice'],['관청 집무실','governmentOffice'],['세율','taxRegister'],['복구','cmRebuild'],['태수','cmSeat'],['도읍 자동 보급','cmSupply'],['주막 술자리','cmDrink'],['사저 초청','cmGuest'],['궁중 초청','cmGuest'],['위임 중인 고을','cmGov'],
-  ['개간','cmFarm'],['상업 진흥','cmTrade'],['선박 건조','cmShip'],['교역선','cmSail'],['병기 연구','cmTech'],['무기 정비','sk_공예'],['공성병기 제작','cmEngine'],['성벽 보수','cmWall'],['순찰','cmPatrol'],['법회','cmMass'],['치료','physician'],['환자 보기','firstAid'],['무기 만들기','sk_공예'],['사병','conscription'],['병졸로 들어간다','conscription'],['술 사기','tavernFeast'],['인재 탐색','findTalent2'],['주막의 소문','cmRumor'],
+  ['개간','cmFarm'],['상업 진흥','cmTrade'],['선박 건조','cmShip'],['교역선','cmSail'],['병기 연구','cmTech'],['무기 정비','sk_공예'],['공성병기 제작','cmEngine'],['성벽 보수','cmWall'],['순찰','cmPatrol'],['법회','cmMass'],['치료','physician'],['환자 보기','firstAid'],['무기·갑옷 만들기','sk_공예'],['사병','conscription'],['병졸로 들어간다','conscription'],['술 사기','tavernFeast'],['인재 탐색','findTalent2'],['주막의 소문','cmRumor'],
   ['호족·상단의 의뢰','tavernQuest'],['호족과 친분','waGentry'],['품팔이','waWork'],['무기 손질','waHone'],['의병 무장','waArm'],['무리 훈련','training'],['동료 대련','waSpar'],['기원','waPray'],['이웃 고을로','waMove'],['정규군 모집','conscription']];
 var cmdName=t=>(t||'').replace(/^[^가-힣A-Za-z0-9「]+/,'').trim();
 var cmdIcon=t=>{const n=cmdName(t);if(/에 합류 청하기/.test(n))return uic('alliance');const x=CMD_ICON.find(c=>n.startsWith(c[0]));return x?uic(x[1]):'';};
